@@ -810,7 +810,8 @@ describe("hisho chat card", () => {
     expect(log).toContain("App: Answered: Fixed.");          // the chat's own hand-off reports back as a line
     expect(log.match(/Said in the thread\./g)!.length).toBe(1);   // the owner's talk in the thread stays there
     const side = root.querySelector(".side")!;
-    expect(side.textContent).toContain("1 open");
+    expect(side.textContent).toContain("Open threads · 1");
+    expect(side.textContent).toContain("Fix the spelling");   // every open thread, each its own link
     const search = side.querySelector("input.search") as HTMLInputElement;
     search.value = "dev checks"; search.dispatchEvent(new Event("input"));
     await settle(el);

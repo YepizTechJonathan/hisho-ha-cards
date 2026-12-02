@@ -253,8 +253,10 @@ export class HishoChatCard extends HishoCard {
     const q = this.search.toLowerCase();
     const match = (t: Thread) => `${t.title} ${t.project_title ?? ""} ${t.last ?? ""}`.toLowerCase().includes(q);
     const found = q ? this.threads.filter(match).slice(0, 12) : [];
-    const open = new Map<string, Thread[]>();
-    for (const t of this.threads) if (!t.done && t.status !== "stopped") open.set(t.project ?? "", [...(open.get(t.project ?? "") ?? []), t]);
+    // every open thread in one place, what needs you first (as Hisho's Threads page; Jonathan, 2026-12-01)
+    const rank: Record<string, number> = { "needs-ok": 0, working: 1, failed: 2 };
+    const open = this.threads.filter((t) => !t.done && t.status !== "stopped")
+      .sort((a, b) => (rank[a.status ?? ""] ?? 3) - (rank[b.status ?? ""] ?? 3));
     const done = this.threads.filter((t) => t.done).length;
     return html`<div class="side">
       <input class="search" type="search" .value=${this.search} placeholder=${`Search threads${done ? `, ${done} done included` : ""}…`}
@@ -262,10 +264,10 @@ export class HishoChatCard extends HishoCard {
       ${q ? html`<div class="sh">Found</div>${found.length ? found.map((t) => html`<a class="found" @click=${() => this.openThread(t.id)}>
         ${t.done ? "✓ " : ""}${t.title}<span class="muted">${t.project_title ?? t.project}</span></a>`)
         : html`<div class="muted">No thread matches.</div>`}` : ""}
-      <div class="sh">Projects with threads</div>
-      ${open.size ? [...open.values()].map((ts) => html`<a class="found" @click=${() => this.openThread(ts[0].id)}>
-        <span class="dot ${ts.some((t) => t.status === "needs-ok") ? "needs-ok" : ts.some((t) => t.status === "working") ? "working" : ""}"></span>
-        ${ts[0].project_title ?? ts[0].project}<span class="muted">${ts.length} open</span></a>`)
+      <div class="sh">Open threads · ${open.length}</div>
+      ${open.length ? open.map((t) => html`<a class="found" @click=${() => this.openThread(t.id)}>
+        <span class="dot ${t.status === "needs-ok" ? "needs-ok" : t.status === "working" ? "working" : ""}"></span>${t.title}
+        <span class="muted">${t.project_title ?? t.project} · ${STATUS[t.status ?? ""] ?? t.status}</span></a>`)
         : html`<div class="muted">None open.</div>`}</div>`;
   }
 
