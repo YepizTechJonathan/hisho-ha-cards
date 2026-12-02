@@ -277,6 +277,7 @@ export class HishoChatCard extends HishoCard {
       <style>
         .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 18px; }
         @media (max-width: 700px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+        .chat-log.thread { max-height: 72vh; }   /* a thread: a taller section of its own, as on Hisho's thread page */
         .chat-log { max-height: 60vh; overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 6px; }
         .you { align-self: flex-end; max-width: 80%; background: var(--hisho-soft); border-radius: var(--hisho-radius);
           padding: 7px 11px; white-space: pre-wrap; }
@@ -308,7 +309,7 @@ export class HishoChatCard extends HishoCard {
         : "Talk to Hisho here. Work on a project opens a thread there, and it keeps you posted."}</div>
       ${this.error ? html`<div class="detail" style="color:var(--hisho-crit)">${this.error}</div>` : ""}
       <div class="wrap"><div>
-        <div class="chat-log">${this.events.length ? this.talk()
+        <div class="chat-log ${t ? "thread" : ""}">${this.events.length ? this.talk()
           : html`<div class="empty">${this.chat || this.mainId ? "Loading…" : "Ask anything, or tell Hisho what to do."}</div>`}
           ${working ? html`<div class="step" style="color:var(--hisho-ok)">● working…</div>` : ""}
           ${m?.status === "needs-ok" && m.needs_ok ? html`<div class="ok"><b>Needs your OK:</b> ${m.needs_ok}
