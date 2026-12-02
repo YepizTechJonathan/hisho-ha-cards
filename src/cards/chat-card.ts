@@ -35,6 +35,8 @@ interface ThreadEvent {
   needs_ok?: string | null;
   by?: string;
   done?: boolean;
+  queued?: boolean;
+  hidden?: boolean;
 }
 
 const STATUS: Record<string, string> = { working: "Working", waiting: "Answered", "needs-ok": "Needs your OK",
@@ -238,7 +240,9 @@ export class HishoChatCard extends HishoCard {
       reply = "";
     };
     for (const e of this.events) {
-      if (e.type === "you") { flush(); out.push(html`<div class="you">${e.text}</div>`); }
+      if (e.type === "you" && e.hidden) continue;   // a turn of messages already shown as they came in
+      if (e.type === "you") { flush(); out.push(html`<div class="you">${e.text}${e.queued
+        ? html`<div class="muted">sent while Hisho worked: it goes next</div>` : ""}</div>`); }
       else if (e.type === "text") reply += e.text ?? "";
       else if (e.type === "tool") { flush(); out.push(html`<div class="step">· ${e.name}</div>`); }
       else if (e.type === "error") { flush(); out.push(html`<div class="err">${e.message}</div>`); }
@@ -318,11 +322,12 @@ export class HishoChatCard extends HishoCard {
             <button class="act" @click=${(e: Event) => this.send((e.target as HTMLElement).closest(".wrap")!.querySelector("form")!, true)}>
             Approve</button></div>` : ""}</div>
         <form @submit=${(e: Event) => { e.preventDefault(); this.send(e.target as HTMLFormElement); }}>
-          <textarea name="text" rows="2" ?disabled=${working || this.busy}
-            placeholder=${t ? "Tell Hisho what to do next…" : "Tell Hisho anything. Work on a project opens a thread there…"}
+          <textarea name="text" rows="2" ?disabled=${this.busy}
+            placeholder=${working ? "Hisho is working: what you send now goes next…"
+              : t ? "Tell Hisho what to do next…" : "Tell Hisho anything. Work on a project opens a thread there…"}
             @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault(); this.send((e.target as HTMLTextAreaElement).form!); } }}></textarea>
-          <button class="act" type="submit" ?disabled=${working || this.busy}>Send</button></form>
+          <button class="act" type="submit" ?disabled=${this.busy}>Send</button></form>
       </div>${this.side()}</div>
     `);
   }
