@@ -772,3 +772,63 @@ describe("add-on cards", () => {
     expect((await mount("hisho-control-center-card", {})).root.querySelector(".addoncards")).toBeNull();
   });
 });
+
+describe("hisho chat card", () => {
+  const CHAT = { id: "chat000001", kind: "main", status: "waiting" };
+  const T1 = { id: "thrd000001", kind: "project", project: "Acme/App", project_title: "App", title: "Fix the spelling",
+    status: "waiting", last: "Fixed.", done: false };
+  const T2 = { ...T1, id: "thrd000002", title: "Old dev checks", done: true };
+  const EVENTS = [
+    { n: 1, type: "you", text: "Fix the spelling on the app" },
+    { n: 2, type: "text", text: "I started a thread on App." },
+    { n: 3, type: "child", thread: "thrd000001", project_title: "App", title: "Fix the spelling", status: "working", by: "hisho-chat" },
+    { n: 4, type: "done" },
+    { n: 5, type: "child", thread: "thrd000001", project_title: "App", title: "Fix the spelling", status: "waiting", last: "Fixed.", by: "hisho-chat" },
+    { n: 6, type: "child", thread: "thrd000001", project_title: "App", title: "Fix the spelling", status: "waiting", last: "Said in the thread.", by: "dashboard" }];
+  function hassWith() {
+    const hass = fakeHass();
+    hass.callWS.mockImplementation(async (msg: any) => {
+      if (msg.type === "hisho/threads/list") return { threads: msg.kind === "main" ? [CHAT] : [T1, T2] };
+      if (msg.type === "hisho/threads/get") return msg.thread_id === CHAT.id
+        ? { ...CHAT, events: msg.after ? [] : EVENTS } : { ...T1, events: msg.after ? [] : [{ n: 1, type: "you", text: "Fix the spelling" }] };
+      if (msg.type === "hisho/threads/send") return { ...CHAT, status: "working" };
+      if (msg.type === "hisho/threads/done") return { ...T1, done: true };
+      return {};
+    });
+    return hass;
+  }
+  const settle = async (el: any) => { for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; } };
+
+  it("shows the chat with a thread card, keeps talk in the thread out, and hides done threads but finds them", async () => {
+    const { el, root, hass } = await mount("hisho-chat-card", {}, hassWith());
+    await settle(el);
+    const log = root.querySelector(".chat-log")!.textContent!.replace(/\s+/g, " ");
+    expect(log).toContain("Fix the spelling on the app");
+    expect(log).toContain("I started a thread on App.");
+    expect(root.querySelectorAll(".tcard").length).toBe(1);
+    expect(root.querySelector(".tcard")!.textContent).toContain("Said in the thread.");   // the card shows where it stands
+    expect(log).toContain("App: Answered: Fixed.");          // the chat's own hand-off reports back as a line
+    expect(log.match(/Said in the thread\./g)!.length).toBe(1);   // the owner's talk in the thread stays there
+    const side = root.querySelector(".side")!;
+    expect(side.textContent).toContain("1 open");
+    const search = side.querySelector("input.search") as HTMLInputElement;
+    search.value = "dev checks"; search.dispatchEvent(new Event("input"));
+    await settle(el);
+    expect(root.querySelector(".side")!.textContent).toContain("✓ Old dev checks");
+    el.disconnectedCallback();
+    expect(hass.callWS).toHaveBeenCalledWith({ type: "hisho/threads/get", thread_id: "chat000001", after: 0 });
+  });
+
+  it("opens a thread from its card, and marks it done", async () => {
+    const { el, root, hass } = await mount("hisho-chat-card", {}, hassWith());
+    await settle(el);
+    (root.querySelector(".tcard") as HTMLElement).click();
+    await settle(el);
+    expect(root.querySelector(".head")!.textContent).toContain("← Hisho chat");
+    const mark = [...root.querySelectorAll("button.act")].find((b) => b.textContent!.includes("Mark done")) as HTMLElement;
+    mark.click();
+    await settle(el);
+    expect(hass.callWS).toHaveBeenCalledWith({ type: "hisho/threads/done", thread_id: "thrd000001", done: true });
+    el.disconnectedCallback();
+  });
+});

@@ -219,6 +219,8 @@ export function generateDashboard(hass: HomeAssistant, config: StrategyConfig = 
       ...(kids.length || cache ? [sections({ title: "Kids' PCs", path: "kids", icon: "mdi:human-child" },
         [...kids.map((pc) => kidsPc(hass, pc)), ...(cache ? [cache] : [])])] : []),
       sections({ title: "Projects", path: "projects", icon: "mdi:folder-multiple" }, [
+        // the Hisho chat first, as on Hisho's own Projects page
+        { type: "grid", column_span: 4, cards: [{ type: "custom:hisho-chat-card", ...FULL }] },
         { type: "grid", column_span: 2, cards: [{ type: "custom:hisho-projects-card", ...FULL }] },
         { type: "grid", column_span: 2, cards: [{ type: "custom:hisho-jobs-card", title: "All jobs", limit: 50, ...FULL }] },
       ]),

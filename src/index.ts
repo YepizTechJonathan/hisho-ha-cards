@@ -10,12 +10,13 @@ import { HishoLoadCard, HishoPulseCard } from "./cards/pulse-card";
 import { HishoSetupCard } from "./cards/setup-card";
 import { HishoAskCard } from "./cards/assistant";
 import { HishoConversationsCard } from "./cards/conversations-card";
+import { HishoChatCard } from "./cards/chat-card";
 import { HishoCalendarCard } from "./cards/calendar-card";
 import { HishoAddonCard } from "./cards/addon-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
-export const VERSION = "0.13.0";
+export const VERSION = "0.14.0";
 
 registerIcons();
 
@@ -38,6 +39,8 @@ const CARDS: [string, CustomElementConstructor, string, string][] = [
   ["hisho-store-card", HishoStoreCard, "Hisho add-on store", "Install, update, roll back or remove add-ons; repositories."],
   ["hisho-calendar-card", HishoCalendarCard, "Hisho calendar",
     "Your calendar: every company's events and Hisho's due dates in one agenda, each in its company's colour."],
+  ["hisho-chat-card", HishoChatCard, "Hisho chat",
+    "The Hisho chat (as on Hisho's Projects page): ask anything; project work goes to a thread, shown as a card you can open, answer, approve and mark done. Admins only."],
   ["hisho-conversations-card", HishoConversationsCard, "Hisho conversations",
     "What people asked Hisho through Home Assistant (30 days): who, where, when; open or delete one. Admins only."],
 ];
