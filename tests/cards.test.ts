@@ -338,6 +338,16 @@ describe("needs-you card", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(runs(hass)).toEqual([{ action: "alert.ack", target: "a1", args: {}, confirm: false }]);
   });
+
+  it("has Hisho reply or handle it, and Show me in place of Investigate", async () => {
+    // the owner, 2026-12-01: every fix on Hisho's dashboard reaches the HA dashboard too
+    const { root, hass } = await mount("hisho-needs-you-card", {});
+    expect(button(root, "Show me")).toBeTruthy();
+    expect(root.textContent).not.toContain("Investigate");
+    button(root, "Hisho, reply for me").click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(runs(hass)).toEqual([{ action: "alert.handle", target: "a1", args: {}, confirm: false }]);
+  });
 });
 
 describe("device card", () => {

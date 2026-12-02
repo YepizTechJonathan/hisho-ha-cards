@@ -1,9 +1,10 @@
-// hisho-needs-you-card: Hisho's needs-you list, most urgent first, with Claude's finding and the answers
-// Hisho's dashboard gives: acknowledge, snooze, investigate, send to the phone again.
+// hisho-needs-you-card: Hisho's needs-you list, most urgent first, with Hisho's finding and the answers
+// Hisho's dashboard gives: Hisho, reply for me / handle it, show me, acknowledge, snooze, send to the phone again.
 import { css, html, type CSSResultGroup, type PropertyValues } from "lit";
 import { HishoCard } from "../base";
 import { allowed, entity, entityId, hub } from "../model";
 import { runAction } from "../actions";
+import { rowHref } from "./addon-card";
 import { cardStyles, stateClass } from "../styles";
 import { icon } from "../ui";
 import {
@@ -86,6 +87,7 @@ export class HishoNeedsYouCard extends HishoCard {
     const h = hub(hass);
     const open: any[] = entity(hass, h, "needs_you_count")?.attributes.alerts ?? [];
     const severity = new Map(open.map((a) => [a.id, a.severity]));
+    const byId = new Map(open.map((a) => [a.id, a]));
     const pairing = open.filter((a) => a.severity === "decision" && /asks to connect/.test(a.title));
     const todo = this.items.filter((i) => this.showDone || i.status === "needs_action");
     const done = this.items.filter((i) => i.status === "completed").length;
@@ -113,12 +115,15 @@ export class HishoNeedsYouCard extends HishoCard {
             <span class="grow"><span class="summary ${this.config.compact && !isOpen ? "ellipsis" : ""}">${i.summary}</span></span>
             <span class="sev ${tone}">${acked ? "acknowledged" : sev === "critical" ? "urgent" : ""}</span></div>
           ${isOpen && i.description ? html`<div class="detail">${i.description.replace(/^[A-Z]+:\s*/, "")}</div>` : ""}
+          ${isOpen ? this.handled(byId.get(i.uid), i.description ?? "") : ""}
           ${isOpen && can.has("alert.ack") ? html`<div class="row acts">
+            ${!acked && can.has("alert.handle") ? this.handleButton(i.uid, byId.get(i.uid)) : ""}
             ${acked
               ? html`<button class="act" @click=${() => this.alert(i.uid, "unack")}>Un-acknowledge</button>`
               : html`<button class="act primary" @click=${() => this.alert(i.uid, "ack")}>Acknowledge</button>
                      <button class="act" @click=${() => this.alert(i.uid, "snooze")}>Snooze 1 h</button>`}
-            <button class="act" @click=${() => this.alert(i.uid, "investigate")}>Investigate</button>
+            <button class="act" title="Hisho looks into it and tells you what it found. Changes nothing"
+              @click=${() => this.alert(i.uid, "investigate")}>Show me</button>
             <button class="act" @click=${() => this.alert(i.uid, "notify")}>Send to phone</button>
           </div>` : ""}
           </div>
@@ -127,6 +132,30 @@ export class HishoNeedsYouCard extends HishoCard {
       ${todo.length > shown.length || this.showAll ? html`<button class="link" style="margin-top:6px;font-size:0.86em"
         @click=${() => (this.showAll = !this.showAll)}>${this.showAll ? "Show fewer" : `Show all ${todo.length}`}</button>` : ""}
     `);
+  }
+
+  /** "Hisho, reply for me / handle it" (Hisho 2026-12-01, the owner: "I want hisho to be able to continue or reply on
+   * them"): an email's reply is drafted onto Hisho's Approvals, anything else goes to the Hisho chat. Never sends. */
+  private handleButton(uid: string, a: any) {
+    if (!a?.handle || a.handled || a.handling?.thread) return "";
+    const busy = a.handling?.status === "running";
+    return html`<button class="act primary" ?disabled=${busy} @click=${() => this.alert(uid, "handle")}>${
+      busy ? a.handling.busy || "Working…" : a.handle}</button>`;
+  }
+
+  /** Where Hisho's work on it stands; the integration's description may already say it (then only the link). */
+  private handled(a: any, said: string) {
+    if (a?.handled) {
+      const href = rowHref(this.hass, "#/approvals");
+      const link = href ? html`<a href=${href} target="_blank" rel="noopener">Open in Approvals →</a>` : "";
+      if (said.includes(a.handled)) return link ? html`<div class="detail">${link}</div>` : "";
+      return html`<div class="detail" style="color:var(--hisho-warn)">✓ ${a.handled}${link ? html` · ${link}` : ""}</div>`;
+    }
+    const d = a?.handling;
+    if (!d || said.includes(d.busy || "\u0000") || said.includes(d.message || "\u0000")) return "";
+    if (d.status === "running") return html`<div class="detail">${d.busy || "Working…"} It shows here when it's ready.</div>`;
+    if (d.status === "failed") return html`<div class="detail" style="color:var(--hisho-crit)">Hisho couldn't do it: ${d.error || "no answer"}</div>`;
+    return d.message ? html`<div class="detail">${d.message}</div>` : "";
   }
 
   private flip(uid: string) {

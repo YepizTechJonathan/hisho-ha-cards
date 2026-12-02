@@ -8,7 +8,7 @@ export function fakeHass(overrides: Partial<{ allowed: string[]; noHisho: boolea
   callService: ReturnType<typeof vi.fn>; callWS: ReturnType<typeof vi.fn>;
 } {
   const allowed = overrides.allowed ?? ["machine.wake", "machine.park", "alert.ack", "alert.unack", "alert.snooze",
-    "alert.investigate", "alert.notify", "device.press", "addon.run", "job.cancel", "job.retry", "job.clear",
+    "alert.investigate", "alert.handle", "alert.notify", "device.press", "addon.run", "job.cancel", "job.retry", "job.clear",
     "jobs.reap", "project.open", "project.archive", "unit.start", "unit.stop", "unit.restart",
     "maintenance.on", "maintenance.off", "addon.enable", "addon.disable", "addon.config", "addon.entry", "addon.test",
     "addon.apply", "store.install", "store.update", "store.rollback", "store.remove", "repository.add",
@@ -26,7 +26,7 @@ export function fakeHass(overrides: Partial<{ allowed: string[]; noHisho: boolea
     ["binary_sensor.hisho_core_reachable", "hub", "core_reachable", "on"],
     ["sensor.hisho_actions_allowed", "hub", "actions_allowed", String(allowed.length), { allowed }],
     ["sensor.hisho_needs_you", "hub", "needs_you_count", "1", { alerts: [
-      { id: "a1", severity: "critical", title: "TrueNAS: pool Potter is unhealthy" }] }],
+      { id: "a1", severity: "critical", title: "TrueNAS: pool Potter is unhealthy", handle: "Hisho, reply for me" }] }],
     ["todo.hisho_needs_you", "hub", "needs_you", "1"],
     ["switch.hisho_fleet_maintenance", "hub", "fleet_maintenance", "off"],
     ["todo.hisho_today", "hub", "today", "1"],
