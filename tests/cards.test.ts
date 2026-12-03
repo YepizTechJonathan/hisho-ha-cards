@@ -329,6 +329,20 @@ describe("fleet card", () => {
     expect(runs(hass)).toEqual([{ action: "machine.park", target: "hashira-ren", args: {}, confirm: true }]);
   });
 
+  it("shuts a machine down after asking, and again anyway when someone is watching", async () => {
+    const hass = fakeHass({ allowed: ["machine.wake", "machine.park", "machine.shutdown"] });
+    hass.states["sensor.hashira_ren_state"].attributes.power = ["park", "shutdown", "wake"];
+    hass.callService.mockResolvedValueOnce({ response: { ok: false, busy: true, error: "someone is watching (1 on Plex)" } });
+    const { el, root } = await mount("hisho-fleet-card", {}, hass);
+    await openRow(el, root);
+    button(root, "Shut down").click();
+    await answer(root, true);
+    await answer(root, true);
+    expect(runs(hass)).toEqual([
+      { action: "machine.shutdown", target: "hashira-ren", args: {}, confirm: true },
+      { action: "machine.shutdown", target: "hashira-ren", args: { anyway: true }, confirm: true }]);
+  });
+
   it("offers only what Hisho allows this Home Assistant", async () => {
     const { root } = await mount("hisho-fleet-card", {}, fakeHass({ allowed: [] }));
     expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Wake");

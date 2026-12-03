@@ -16,6 +16,18 @@ export async function runAction(
   return true;
 }
 
+// A machine's shut down (the system's own, Windows' shutdown or a poweroff): asked first; when someone is watching on
+// its media servers Hisho says so, and the same press can go ahead anyway
+export async function shutdown(host: HTMLElement, hass: HomeAssistant, target: string, name: string): Promise<boolean> {
+  if (!(await confirmDialog(host, `Shut down ${name}? It closes its apps and shuts down properly (Windows warns for 1 minute first). Hisho tells you when it is off.`))) return false;
+  const call = (args: Record<string, any>) => hass.callService("hisho", "run_action",
+    { action: "machine.shutdown", target, args, confirm: true }, undefined, true, true) as Promise<any>;
+  const reply = await call({});
+  const said = reply?.response ?? {};
+  if (said.busy && (await confirmDialog(host, `${said.error} Shut it down anyway?`))) await call({ anyway: true });
+  return true;
+}
+
 export async function toggle(host: HTMLElement, hass: HomeAssistant, entityId: string, on: boolean, ask?: string) {
   if (ask && !(await confirmDialog(host, ask))) return false;
   await hass.callService("switch", on ? "turn_on" : "turn_off", {}, { entity_id: entityId });

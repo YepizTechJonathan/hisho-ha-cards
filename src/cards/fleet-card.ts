@@ -3,7 +3,7 @@
 import { css, html, type CSSResultGroup, type TemplateResult } from "lit";
 import { HishoCard } from "../base";
 import { allowed, available, byKind, entities, entity, entityId, hub, type HishoDevice } from "../model";
-import { moreInfo, runAction, toggle } from "../actions";
+import { moreInfo, runAction, shutdown, toggle } from "../actions";
 import { cardStyles, pct, stateClass } from "../styles";
 import type { HomeAssistant } from "../hass";
 import { icon, ring } from "../ui";
@@ -110,6 +110,8 @@ export function machineTile(card: TileHost, m: HishoDevice): TemplateResult {
       ${power.includes("park") && can.has("machine.park")
         ? html`<button class="act danger" @click=${() => runAction(card, hass, "machine.park", target, {},
             `Park ${m.name}? It powers off until something needs it.`)}>${icon(mdiPowerSleep, "")}Park</button>` : ""}
+      ${power.includes("shutdown") && can.has("machine.shutdown")
+        ? html`<button class="act danger" @click=${() => shutdown(card, hass, target, m.name)}>${icon(mdiPower, "")}Shut down</button>` : ""}
       ${maint ? html`<button class="act ${inMaint ? "brown" : ""}" title="Maintenance holds its alerts and auto-park"
           @click=${() => toggle(card, hass, maint, !inMaint, inMaint ? undefined
             : `Put ${m.name} in maintenance? Its alerts are held and its VM shuts down.`)}>${icon(mdiWrenchOutline, "")}${inMaint ? "End maintenance" : "Maintenance"}</button>` : ""}
@@ -261,6 +263,8 @@ export class HishoFleetCard extends HishoCard implements TileHost {
         ${power.includes("park") && can.has("machine.park")
           ? html`<button class="act" @click=${() => runAction(this, hass, "machine.park", target, {},
               `Park ${m.name}? It powers off until something needs it.`)}>Park</button>` : ""}
+        ${power.includes("shutdown") && can.has("machine.shutdown")
+          ? html`<button class="act" @click=${() => shutdown(this, hass, target, m.name)}>Shut down</button>` : ""}
         ${maint ? html`<button class="act" @click=${() => toggle(this, hass, maint, !inMaint, inMaint ? undefined
             : `Put ${m.name} in maintenance? Its alerts are held and its VM shuts down.`)}>${inMaint ? "End maintenance" : "Maintenance"}</button>` : ""}
         ${state ? html`<button class="act" @click=${() => moreInfo(this, state.entity_id)}>History</button>` : ""}
