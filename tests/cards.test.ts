@@ -284,6 +284,28 @@ describe("machine rows", () => {
   });
 });
 
+describe("machine usage (Hisho's Machines > Usage)", () => {
+  it("shows warnings on the row, and Claude sessions and the top apps when opened", async () => {
+    const { el, root } = await mount("hisho-fleet-card", {});
+    expect(root.querySelector(".rack .s.warn")?.textContent).toContain("swap 85% full");
+    await openRow(el, root);
+    const kv = root.querySelector(".open .kv")!.textContent!;
+    expect(kv).toContain("CPU");
+    expect(kv).toContain("Swap");
+    expect(kv).toContain("17 sessions · 5.0 GB");
+    expect(kv).toContain("claude ×18 4.6 GB");
+    expect(kv).toContain("fluent_api.py 975 MB (12% CPU)");
+  });
+
+  it("draws CPU and swap rings on the machine card with the warning", async () => {
+    const { root } = await mount("hisho-machine-card", { machine: "Hashira Ren" });
+    const labels = [...root.querySelectorAll(".ring .rl")].map((n) => n.textContent);
+    expect(labels).toEqual(["CPU", "Mem", "Swap"]);
+    expect(root.textContent).toContain("⚠ swap 85% full");
+    expect(root.textContent).toContain("17 sessions");
+  });
+});
+
 describe("fleet card", () => {
   it("shows machines and wakes without asking", async () => {
     const { el, root, hass } = await mount("hisho-fleet-card", {});

@@ -5,7 +5,7 @@ import type { HassEntity } from "../hass";
 import { allowed, available, entities, entity, entityId, findDevice, friendly } from "../model";
 import { moreInfo, press, runAction, toggle } from "../actions";
 import { pct, stateClass } from "../styles";
-import { machineIcon, sparkReading } from "./fleet-card";
+import { machineIcon, RING_READINGS, sparkReading, usageLines, usageWarnings } from "./fleet-card";
 import "../spark";
 import { icon, ring } from "../ui";
 import { mdiPower, mdiPowerSleep, mdiWrenchOutline } from "@mdi/js";
@@ -61,7 +61,9 @@ export class HishoMachineCard extends HishoCard {
     const isOn = entity(hass, m, "online")?.state === "on";
     const spark = sparkReading(m);
     const tone = stateClass(state?.state);
-    const readings = [["Mem", "memory_usage"], ["Disk", "disk_usage"], ["GPU", "gpu_usage"]]
+    const warns = usageWarnings(hass, m);
+    const use = usageLines(hass, m);
+    const readings = RING_READINGS
       .map(([label, key]) => [label, pct(entity(hass, m, key)?.state)] as const)
       .filter((r): r is readonly [string, number] => r[1] !== undefined);
     return this.frame(html`<div class="mcard"><div class="mleft">
@@ -71,7 +73,11 @@ export class HishoMachineCard extends HishoCard {
           ${state?.attributes.role ? html`<span class="muted ellipsis sub">${state.attributes.role}</span>` : ""}</span>
         <span class="chip ${tone}">${state?.state ?? "unknown"}</span>
       </div>
-      ${readings.length ? html`<div class="rings" style="margin-bottom:12px;max-width:340px">${readings.map(([label, v]) => ring(label, v))}</div>` : ""}
+      ${readings.length ? html`<div class="rings" style="margin-bottom:12px;max-width:420px">${readings.map(([label, v]) => ring(label, v))}</div>` : ""}
+      ${warns.length ? html`<div class="detail" style="color:var(--hisho-warn);margin-bottom:8px">⚠ ${warns.join(" · ")}</div>` : ""}
+      ${use.claude ? html`<div class="row spread kvrow"><span class="muted">Claude</span><span>${use.claude}</span></div>` : ""}
+      ${use.apps ? html`<div class="row spread kvrow"><span class="muted">Most memory</span><span style="text-align:right">${use.apps}</span></div>` : ""}
+      ${row("load", "Load")}
       ${row("awake", "Parking")} ${row("jobs_running", "Jobs running")} ${row("jobs_queued", "Jobs queued")}
       ${row("containers_running", "Containers")} ${row("sync_connected", "Sync")}
       <div class="row" style="margin-top:8px">

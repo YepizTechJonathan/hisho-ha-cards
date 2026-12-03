@@ -34,6 +34,30 @@ export function sparkReading(m: HishoDevice): [string, string] | undefined {
   return /gpu/i.test(m.model) && gpu ? [gpu, "GPU"] : mem ? [mem, "Memory"] : gpu ? [gpu, "GPU"] : undefined;
 }
 
+/** The readings drawn as rings (Hisho's Machines > Usage): CPU, memory, swap, disk, GPU. */
+export const RING_READINGS = [["CPU", "cpu_usage"], ["Mem", "memory_usage"], ["Swap", "swap_usage"], ["Disk", "disk_usage"],
+  ["GPU", "gpu_usage"]];
+
+/** Hisho's warnings for a machine (swap nearly full, waiting on memory, disk full), on its Memory usage sensor. */
+export function usageWarnings(hass: HomeAssistant, m: HishoDevice): string[] {
+  const mem = entity(hass, m, "memory_usage");
+  return available(mem) ? (mem.attributes.warnings ?? []) : [];
+}
+
+const size = (mb: number) => mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+
+/** What a machine is busy with: the apps using the most memory and its Claude sessions with the memory they hold. */
+export function usageLines(hass: HomeAssistant, m: HishoDevice): { apps: string; claude: string } {
+  const mem = entity(hass, m, "memory_usage");
+  const top: any[] = available(mem) ? (mem.attributes.top_apps ?? []) : [];
+  const apps = top.slice(0, 4).map((a) => `${a.app}${a.count > 1 ? ` ×${a.count}` : ""} ${size(a.rss_mb)}`
+    + (a.cpu >= 5 ? ` (${Math.round(a.cpu)}% CPU)` : "")).join(" · ");
+  const c = entity(hass, m, "claude_sessions");
+  const n = available(c) ? Number(c.state) : 0;
+  const claude = n ? `${n} session${n === 1 ? "" : "s"} · ${size(Number(c!.attributes.memory_mb ?? 0))}` : "";
+  return { apps, claude };
+}
+
 /** The machine tile shared by the fleet card and the Control Center: who it is and how it is, its readings as
  *  rings, its power buttons, and its last 24 hours along the bottom. Tap the head for the details. */
 export function machineTile(card: TileHost, m: HishoDevice): TemplateResult {
@@ -57,10 +81,12 @@ export function machineTile(card: TileHost, m: HishoDevice): TemplateResult {
   };
   const services = entities(hass, m, "service");
   const down = services.filter((s) => s.state !== "on").length;
-  const readings = [["Mem", "memory_usage"], ["Disk", "disk_usage"], ["GPU", "gpu_usage"]]
+  const readings = RING_READINGS
     .map(([label, key]) => [label, pct(entity(hass, m, key)?.state)] as const)
     .filter((r): r is readonly [string, number] => r[1] !== undefined);
   const spark = sparkReading(m);
+  const warns = usageWarnings(hass, m);
+  const use = usageLines(hass, m);
   return html`<div class="tile mtile ${tone} ${isOn ? "" : "asleep"}">
     <div class="mhead" @click=${() => card.flip(m.id)}>
       <span class="bubble ${isOn ? (tone === "ok" ? "accent" : tone) : "off"}">${icon(machineIcon(m), "")}</span>
@@ -69,7 +95,11 @@ export function machineTile(card: TileHost, m: HishoDevice): TemplateResult {
       <span class="chev ${isOpen ? "open" : ""}">${icon(mdiChevronRight, "")}</span>
     </div>
     ${readings.length ? html`<div class="rings">${readings.map(([label, v]) => ring(label, v))}</div>` : ""}
+    ${warns.length ? html`<div class="detail" style="color:var(--hisho-warn)">⚠ ${warns.join(" · ")}</div>` : ""}
     ${isOpen ? html`<div class="kv">
+        ${use.claude ? html`<span>Claude</span><span>${use.claude}</span>` : ""}
+        ${use.apps ? html`<span>Most memory</span><span>${use.apps}</span>` : ""}
+        ${kv("load", "Load")}
         ${kv("jobs_running", "Jobs running")} ${kv("jobs_queued", "Jobs queued")}
         ${kv("containers_running", "Containers")} ${kv("sync_connected", "Sync")}
         ${services.length ? html`<span>Services</span><span>${services.length - down} of ${services.length} running</span>` : ""}
@@ -116,9 +146,13 @@ function rackNote(hass: HomeAssistant, m: HishoDevice): string {
   const parking = entity(hass, m, "awake");
   const isOn = entity(hass, m, "online")?.state === "on";
   if (!isOn) return available(parking) ? parking.state : String(state?.attributes.reason ?? state?.state ?? "off");
+  const warns = usageWarnings(hass, m);
   const mem = pct(entity(hass, m, "memory_usage")?.state);
+  const cpu = pct(entity(hass, m, "cpu_usage")?.state);
   const role = available(parking) ? parking.state : state?.attributes.role ?? m.model ?? "";
-  return [role, mem !== undefined ? `${Math.round(mem)}% memory` : ""].filter(Boolean).join(" · ");
+  if (warns.length) return [role, `⚠ ${warns.join(" · ")}`].filter(Boolean).join(" · ");
+  return [role, cpu !== undefined ? `${Math.round(cpu)}% CPU` : "", mem !== undefined ? `${Math.round(mem)}% memory` : ""]
+    .filter(Boolean).join(" · ");
 }
 
 export class HishoFleetCard extends HishoCard implements TileHost {
@@ -135,7 +169,7 @@ export class HishoFleetCard extends HishoCard implements TileHost {
     .rack .n { font-family: var(--hisho-mono); font-size: 1em; white-space: nowrap; }
     .rack.asleep .n { color: var(--hisho-text-2); }
     .rack .s { font-size: 0.92em; color: var(--hisho-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rack .s.bad { color: var(--hisho-crit); }
+    .rack .s.bad { color: var(--hisho-crit); } .rack .s.warn { color: var(--hisho-warn); }
     .open { padding: 2px 0 10px 24px; }
     .open .kv { max-width: 360px; margin-bottom: 4px; }
     .lights { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 16px; }
@@ -200,7 +234,7 @@ export class HishoFleetCard extends HishoCard implements TileHost {
     const open = this.expanded.has(m.id);
     return html`<div class="rack ${on ? "" : "asleep"}" @click=${() => this.flip(m.id)}>
         <span class="dot ${tone}"></span><span class="n">${shortName(m.name)}</span>
-        ${note ? html`<span class="s ${tone === "bad" ? "bad" : ""}">${inMaint ? "maintenance" : rackNote(hass, m)}</span>` : ""}
+        ${note ? html`<span class="s ${tone === "bad" ? "bad" : usageWarnings(hass, m).length ? "warn" : ""}">${inMaint ? "maintenance" : rackNote(hass, m)}</span>` : ""}
       </div>
       ${open ? html`<div class="open">${this.details(m)}</div>` : ""}`;
   }
@@ -214,10 +248,13 @@ export class HishoFleetCard extends HishoCard implements TileHost {
     const target: string = state?.attributes.machine ?? m.name;
     const maint = entityId(m, "maintenance");
     const inMaint = maint ? hass.states[maint]?.state === "on" : false;
-    const readings = [["Memory", "memory_usage"], ["Disk", "disk_usage"], ["GPU", "gpu_usage"]]
+    const readings = [["CPU", "cpu_usage"], ["Memory", "memory_usage"], ["Swap", "swap_usage"], ["Disk", "disk_usage"], ["GPU", "gpu_usage"]]
       .map(([label, key]) => [label, pct(entity(hass, m, key)?.state)] as const)
       .filter((r): r is readonly [string, number] => r[1] !== undefined);
-    return html`${readings.length ? html`<div class="kv">${readings.map(([l, v]) => html`<span>${l}</span><span>${Math.round(v)}%</span>`)}</div>` : ""}
+    const use = usageLines(hass, m);
+    return html`${readings.length || use.claude || use.apps ? html`<div class="kv">${readings.map(([l, v]) => html`<span>${l}</span><span>${Math.round(v)}%</span>`)}
+      ${use.claude ? html`<span>Claude</span><span>${use.claude}</span>` : ""}
+      ${use.apps ? html`<span>Most memory</span><span>${use.apps}</span>` : ""}</div>` : ""}
       <div class="row">
         ${power.includes("wake") && can.has("machine.wake")
           ? html`<button class="act primary" @click=${() => runAction(this, hass, "machine.wake", target)}>Wake</button>` : ""}

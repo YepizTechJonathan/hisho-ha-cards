@@ -16,7 +16,7 @@ import { HishoAddonCard } from "./cards/addon-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
-export const VERSION = "0.14.3";
+export const VERSION = "0.15.0";
 
 registerIcons();
 

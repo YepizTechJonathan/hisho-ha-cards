@@ -45,7 +45,11 @@ export function fakeHass(overrides: Partial<{ allowed: string[]; noHisho: boolea
         asks: ["Rotate the password"] }] }],
     ["sensor.hashira_ren_state", "ren", "machine_state", "up", { machine: "hashira-ren", power: ["park", "wake"], items: [] }],
     ["binary_sensor.hashira_ren_online", "ren", "online", "on"],
-    ["sensor.hashira_ren_memory_usage", "ren", "memory_usage", "2.0"],
+    ["sensor.hashira_ren_memory_usage", "ren", "memory_usage", "2.0", { warnings: ["swap 85% full: it ran out of memory and is paging"],
+      top_apps: [{ app: "claude", count: 18, rss_mb: 4732, cpu: 3 }, { app: "fluent_api.py", count: 1, rss_mb: 975, cpu: 12 }] }],
+    ["sensor.hashira_ren_cpu_usage", "ren", "cpu_usage", "37.0"],
+    ["sensor.hashira_ren_swap_usage", "ren", "swap_usage", "85.0"],
+    ["sensor.hashira_ren_claude_sessions", "ren", "claude_sessions", "17", { memory_mb: 5072 }],
     ["sensor.hashira_ren_parking", "ren", "awake", "parks in 16m"],
     ["switch.hashira_ren_maintenance", "ren", "maintenance", "off"],
     ["sensor.souko_state", "souko", "machine_state", "up", { machine: "souko", power: [], items: [
