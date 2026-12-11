@@ -46,8 +46,10 @@ export function usageClick(e: Event, card: string) {
   const el = e.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.matches?.(CONTROL));
   if (!el) return;
   ev.hishoCounted = true;
-  const words = (el.getAttribute("aria-label") ?? el.getAttribute("label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()
-    || el.getAttribute("title") || el.tagName.toLowerCase();
+  // its own words, without a badge or a description inside it; else its first line, its tooltip, its kind
+  const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim();
+  const words = el.getAttribute("aria-label") || el.getAttribute("label") || own
+    || (el.textContent ?? "").trim().split("\n")[0].trim() || el.getAttribute("title") || el.tagName.toLowerCase();
   add("press", usagePage(), card, words.slice(0, 80));
 }
 
