@@ -62,6 +62,7 @@ strategy:
 | `custom:hisho-jobs-card` | jobs | cancel, retry, clear, fail stuck jobs |
 | `custom:hisho-projects-card` | active projects, what waits on you | open, archive |
 | `custom:hisho-conversations-card` | what people asked Hisho through Home Assistant (30 days): who, room, time in Hisho's owner time zone, the first question; a tap opens the transcript | continue your own (a Continue box under it: answer what Hisho asked; needs the hisho integration 1.10.0), filter by person, delete (asks first); someone else's is read-only |
+| `custom:hisho-usage-card` | what gets used on Hisho's control panel (Hisho's dashboard, the Hisho app and these cards): whether there is enough to start a clean-up, where uses come from, pages opened, the controls pressed most and hardly at all | 7 / 30 / 90 days. Every Hisho card counts its page views and presses and sends the counts to Hisho (`usage.record`, counts only, nothing typed); needs Hisho Core with `usage.record` / `usage.report` (2026-12-11) |
 
 Every card takes `title:`; the jobs, projects and conversations cards take `limit:`. Like every Hisho card,
 the conversations card is for Home Assistant administrators only (the integration refuses anyone else).

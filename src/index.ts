@@ -13,10 +13,11 @@ import { HishoConversationsCard } from "./cards/conversations-card";
 import { HishoChatCard } from "./cards/chat-card";
 import { HishoCalendarCard } from "./cards/calendar-card";
 import { HishoAddonCard } from "./cards/addon-card";
+import { HishoUsageCard } from "./cards/usage-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
-export const VERSION = "0.16.0";
+export const VERSION = "0.17.0";
 
 registerIcons();
 
@@ -43,6 +44,8 @@ const CARDS: [string, CustomElementConstructor, string, string][] = [
     "The Hisho chat (as on Hisho's Projects page): ask anything; project work goes to a thread, shown as a card you can open, answer, approve and mark done. Admins only."],
   ["hisho-conversations-card", HishoConversationsCard, "Hisho conversations",
     "What people asked Hisho through Home Assistant (30 days): who, where, when; open or delete one. Admins only."],
+  ["hisho-usage-card", HishoUsageCard, "Hisho what gets used",
+    "Which pages and buttons get used most and least, on Hisho's dashboard, the Hisho app and these cards, and when there is enough to clean up."],
 ];
 
 for (const [tag, cls] of CARDS) {

@@ -4,12 +4,24 @@ import type { HomeAssistant, LovelaceCardConfig } from "./hass";
 import { cardStyles } from "./styles";
 import { hishoEntityIds, hub } from "./model";
 import type { PropertyValues } from "lit";
+import { usageClick, usageSeen } from "./usage";
 
 export abstract class HishoCard extends LitElement {
   static properties = { hass: { attribute: false }, config: { attribute: false } };
   declare hass: HomeAssistant;
   declare config: LovelaceCardConfig;
   static styles: CSSResultGroup = cardStyles;
+
+  constructor() {
+    super();
+    // what gets used (usage.ts): each press in this card, by the card's title
+    this.addEventListener("click", (e) => usageClick(e, this.usageName()));
+  }
+
+  /** The card's name in Hisho's What gets used: its title, else its kind (hisho-fleet-card → fleet). */
+  protected usageName(): string {
+    return String(this.config?.title ?? this.localName.replace(/^hisho-/, "").replace(/-card$/, "").replace(/-/g, " "));
+  }
 
   setConfig(config: LovelaceCardConfig) {
     if (!config) throw new Error("Invalid configuration");
@@ -53,6 +65,7 @@ export abstract class HishoCard extends LitElement {
         The Hisho integration is not set up: Settings › Devices &amp; services › Add integration › Hisho.
       </div></ha-card>`;
     }
+    usageSeen(this.hass);
     return this.body();
   }
 

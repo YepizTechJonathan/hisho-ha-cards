@@ -71,7 +71,7 @@ describe("finding Hisho", () => {
 describe("the Hisho dashboard strategy", () => {
   it("builds a view per area from what the integration reports", () => {
     const dash = generateDashboard(fakeHass());
-    expect(dash.views.map((v) => v.path)).toEqual(["overview", "machines", "devices", "addons", "today", "projects", "conversations", "phone"]);
+    expect(dash.views.map((v) => v.path)).toEqual(["overview", "machines", "devices", "addons", "today", "projects", "conversations", "phone", "usage"]);
     // the Overview is Hisho's Home in HA's own pieces: a greeting in the header, the status counts as badges, then the
     // brief (needs you, today, Ask Hisho) two columns wide beside the ledger (machines, load)
     const home = dash.views[0];
@@ -867,5 +867,52 @@ describe("hisho chat card", () => {
     await settle(el);
     expect(hass.callWS).toHaveBeenCalledWith({ type: "hisho/threads/done", thread_id: "thrd000001", done: true });
     el.disconnectedCallback();
+  });
+});
+
+describe("what gets used", () => {
+  it("counts the page and each press, and sends them through usage.record", async () => {
+    const { usageFlush, usageReset } = await import("../src/usage");
+    usageReset();
+    const hass = fakeHass({ allowed: ["jobs.reap", "job.retry", "job.clear", "job.cancel", "usage.record"] });
+    const { root } = await mount("hisho-jobs-card", {}, hass);
+    button(root, "Fail stuck jobs").click();
+    button(root, "Retry").click();
+    hass.callService.mockClear();
+    expect(await usageFlush()).toBe(3);
+    const sent = runs(hass).find((r: any) => r.action === "usage.record");
+    expect(sent.args.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "view" }),
+      { kind: "press", page: expect.any(String), card: "jobs", control: "Fail stuck jobs", n: 1 },
+      { kind: "press", page: expect.any(String), card: "jobs", control: "Retry", n: 1 },
+    ]));
+    expect(await usageFlush()).toBe(0); // nothing new
+  });
+
+  it("sends nothing to a Hisho that doesn't count usage", async () => {
+    const { usageFlush, usageReset } = await import("../src/usage");
+    usageReset();
+    const hass = fakeHass();
+    const { root } = await mount("hisho-jobs-card", {}, hass);
+    button(root, "Fail stuck jobs").click();
+    hass.callService.mockClear();
+    expect(await usageFlush()).toBe(0);
+  });
+
+  it("shows Hisho's report: the verdict, where from, most pressed", async () => {
+    const hass = fakeHass({ allowed: ["usage.report"] });
+    hass.callService.mockResolvedValue({ response: {
+      ok: true, verdict: "Still gathering: 3 of 14 days", ready: false, surfaces: { web: 40, "home-assistant": 5 },
+      pages: [{ page: "overview", n: 30, presses: 12 }], controls: [{ page: "overview", card: "Machines", control: "Wake", n: 9 }],
+      least_used: [{ page: "money", card: "", control: "Export", n: 1 }] } });
+    const { el, root } = await mount("hisho-usage-card", {}, hass);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    const text = root.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Still gathering: 3 of 14 days");
+    expect(text).toContain("Home Assistant cards");
+    expect(text).toContain("Wake");
+    expect(text).toContain("Export");
+    expect(runs(hass)[0]).toMatchObject({ action: "usage.report", args: { days: 30 } });
   });
 });

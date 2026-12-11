@@ -233,6 +233,10 @@ export function generateDashboard(hass: HomeAssistant, config: StrategyConfig = 
         glass({ type: "markdown", content: "Send a message to the Hisho phone app from an automation or script with " +
           "`notify.send_message` on the **Hisho Phone app** entity." }),
       ]]),
+      // What gets used on the control panel, everywhere (Hisho's Settings › What gets used)
+      sections({ title: "Usage", path: "usage", icon: "mdi:chart-bar" }, [
+        { type: "grid", column_span: 2, cards: [{ type: "custom:hisho-usage-card", ...FULL }] },
+      ]),
   ];
   // Every view on the same warm black, in the Hisho theme when Home Assistant has it (the hisho integration adds it).
   const theme = hass.themes?.themes?.[THEME] ? THEME : undefined;
