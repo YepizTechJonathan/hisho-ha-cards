@@ -10,6 +10,7 @@ import type { HomeAssistant } from "../hass";
 const can = (hass: HomeAssistant, action: string) => allowed(hass).has(action);
 import { moreInfo, runAction, toggle } from "../actions";
 import { stateClass } from "../styles";
+import { setupLink } from "./addon-card";
 
 export class HishoDeviceCard extends HishoCard {
   static properties = { ...HishoCard.properties, error: { state: true } };
@@ -56,10 +57,10 @@ export class HishoDeviceCard extends HishoCard {
           <div class="row spread"><span class="name" @click=${() => moreInfo(this, it.entity_id)}>${friendly(it, dev)}</span>
             <span class="chip ${stateClass(it.state)}">${available(it) ? it.state : "unavailable"}</span></div>
           ${a.facts?.length ? html`<div class="detail">${a.facts.join(" · ")}</div>` : ""}
-          ${can.has("device.press") && a.actions?.length ? html`<div class="row">${a.actions.map((act: any) => html`
+          ${can.has("device.press") && a.actions?.length ? html`<div class="row">${a.actions.map((act: any) => setupLink(hass, act) ?? html`
             <button class="act ${act.danger ? "danger" : ""}" @click=${() => runAction(this, hass, "device.press", a.addon,
               { entry: a.entry, item: a.item_id, action: act.id },
-              act.danger ? `${act.label}: ${friendly(it, dev)} on ${dev.name}?` : undefined)}>${act.label}</button>`)}</div>` : ""}
+              act.danger ? `${act.label}: ${friendly(it, dev)} on ${dev.name}?` : act.setup ? act.confirm : undefined)}>${act.label}</button>`)}</div>` : ""}
         </li>`;
       })}</ul>
       <div class="row" style="margin-top:8px">${this.maintenance(dev, dev.name)}</div>

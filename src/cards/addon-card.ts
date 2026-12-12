@@ -38,6 +38,15 @@ export function rowHref(hass: HomeAssistant, url: string): string {
   return "";
 }
 
+/** A button whose setup needs typing (Set up updates: root's password, never typed in Home Assistant): a link to its
+ * add-on's page on Hisho's dashboard, where it is filled in. Null for every other button (pressed here as usual). */
+export function setupLink(hass: HomeAssistant, act: any): TemplateResult | null {
+  if (!act?.setup || !act?.form) return null;
+  const href = rowHref(hass, act.url || "");
+  return href ? html`<a class="act" href=${href} target="_blank" rel="noopener" title=${act.title || act.label}>${act.label} ↗</a>`
+    : html`<span class="detail">${act.label}: on Hisho's dashboard</span>`;
+}
+
 export function addonCardBody(hass: HomeAssistant, dev: HishoDevice, card: AddonCardData): TemplateResult {
   return html`<div class="acard">
     <div class="head"><span class="title">${card.title || dev.name}</span></div>

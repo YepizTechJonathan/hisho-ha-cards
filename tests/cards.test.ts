@@ -417,6 +417,21 @@ describe("device card", () => {
       args: { entry: "PVE", item: "521", action: "shutdown" }, confirm: true }]);
   });
 
+  it("offers a setup that needs typing as a link to Hisho's dashboard, never a press", async () => {
+    // Hisho Core 2026-12-12: a button that isn't prepared (Proxmox's update now on a server without Hisho's key) comes
+    // as its setup (set up updates), whose form asks root's password: typed on Hisho's dashboard, not here.
+    const hass = fakeHass();
+    (hass.devices.hub as any).configuration_url = "https://kihon.example.ts.net/";
+    hass.states["sensor.truenas_truenasce"].attributes.actions = [
+      { id: "setup-updates", label: "set up updates", setup: true, url: "#/addons/proxmox",
+        form: [{ name: "password", type: "password" }] }];
+    const { root } = await mount("hisho-device-card", { device: "truenas" }, hass);
+    const link = root.querySelector("a.act") as HTMLAnchorElement;
+    expect(link.textContent).toContain("set up updates");
+    expect(link.getAttribute("href")).toBe("https://kihon.example.ts.net/#/addons/proxmox");
+    expect(runs(hass)).toEqual([]);
+  });
+
   it("runs an add-on's action", async () => {
     const { root, hass } = await mount("hisho-device-card", { device: "Web Factory" });
     button(root, "Deploy dev now").click();

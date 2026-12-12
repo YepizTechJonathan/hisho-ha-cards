@@ -153,8 +153,8 @@ const baseStyles = css`
     text-transform: uppercase; color: var(--hisho-text-2); }
 
   /* Buttons: glass pills; the risky ones in red, an active toggle in the accent. */
-  button.act {
-    font: inherit; font-size: 0.8em; font-weight: 500; border: 1px solid var(--hisho-edge); background: var(--hisho-soft);
+  button.act, a.act {
+    font: inherit; text-decoration: none; font-size: 0.8em; font-weight: 500; border: 1px solid var(--hisho-edge); background: var(--hisho-soft);
     color: var(--hisho-text); border-radius: 999px; padding: 4px 12px; cursor: pointer; line-height: 1.5;
     display: inline-flex; align-items: center; gap: 5px; transition: background 0.15s, border-color 0.15s, transform 0.1s;
   }

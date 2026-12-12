@@ -7,6 +7,7 @@ import { moreInfo, press, runAction, toggle } from "../actions";
 import { pct, stateClass } from "../styles";
 import { machineIcon, RING_READINGS, sparkReading, usageLines, usageWarnings } from "./fleet-card";
 import "../spark";
+import { setupLink } from "./addon-card";
 import { icon, ring } from "../ui";
 import { mdiPower, mdiPowerSleep, mdiWrenchOutline } from "@mdi/js";
 
@@ -117,9 +118,10 @@ export class HishoMachineCard extends HishoCard {
       <ul class="list">${items.map((it) => html`<li>
         <div class="row spread"><span>${it.name}</span><span class="chip ${stateClass(it.state)}">${it.state}</span></div>
         ${it.facts?.length ? html`<div class="detail">${it.facts.join(" · ")}</div>` : ""}
-        ${can.has("device.press") && it.actions?.length ? html`<div class="row">${it.actions.map((a: any) => html`
+        ${can.has("device.press") && it.actions?.length ? html`<div class="row">${it.actions.map((a: any) => setupLink(hass, a) ?? html`
           <button class="act ${a.danger ? "danger" : ""}" @click=${() => runAction(this, hass, "device.press", it.addon,
-            { entry: it.entry, item: it.id, action: a.id }, a.danger ? `${a.label}: ${it.name} on ${m.name}?` : undefined)}>${a.label}</button>`)}</div>` : ""}
+            { entry: it.entry, item: it.id, action: a.id },
+            a.danger ? `${a.label}: ${it.name} on ${m.name}?` : a.setup ? a.confirm : undefined)}>${a.label}</button>`)}</div>` : ""}
       </li>`)}</ul>
     </div></div>
       <button class="link" style="margin-top:12px;font-size:0.86em" @click=${() => state && moreInfo(this, state.entity_id)}>History…</button>`);
