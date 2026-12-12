@@ -5,6 +5,7 @@ import { hishoDevices } from "../src/model";
 import { generateDashboard } from "../src/strategy";
 import { HA_CARD_GLASS } from "../src/styles";
 import { trustBy, trustDetail } from "../src/cards/setup-card";
+import { offTarget } from "../src/cards/needs-you-card";
 
 async function mount(tag: string, config: Record<string, any>, hass = fakeHass()) {
   const el = document.createElement(tag) as any;
@@ -383,6 +384,26 @@ describe("needs-you card", () => {
     button(root, "Hisho, reply for me").click();
     await new Promise((r) => setTimeout(r, 0));
     expect(runs(hass)).toEqual([{ action: "alert.handle", target: "a1", args: {}, confirm: false }]);
+  });
+});
+
+describe("I turned it off", () => {
+  it("offers it on a box that stopped answering and marks that box off on purpose", async () => {
+    const hass = fakeHass({ allowed: ["alert.ack", "alert.handle", "maintenance.intentional"] });
+    hass.states["sensor.hisho_needs_you"].attributes.alerts[0] = {
+      id: "a1", severity: "warn", title: "Proxmox: Proxmox server Proxmox2 does not answer",
+      machine: "addon:proxmox", entry: "Proxmox2" };
+    const { root } = await mount("hisho-needs-you-card", {}, hass);
+    button(root, "I turned it off").click();
+    await answer(root, true);
+    expect(runs(hass)).toEqual([{ action: "maintenance.intentional", target: "Proxmox2", args: {}, confirm: true }]);
+  });
+
+  it("is only for boxes that stopped answering", () => {
+    expect(offTarget({ title: "TrueNAS: pool Potter is unhealthy", entry: "truenas" })).toBe("");
+    expect(offTarget({ title: "Hashira Ren is unreachable", machine: "hashira-ren" })).toBe("hashira-ren");
+    expect(offTarget({ title: "Proxmox: X does not answer", machine: "addon:proxmox" })).toBe("");
+    expect(offTarget({ title: "Proxmox: X does not answer", entry: "X", off: { target: "x" } })).toBe("");
   });
 });
 

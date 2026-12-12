@@ -26,6 +26,12 @@ export function numeral(n: number): string {
   return KANJI[n - 1] ?? String(n);
 }
 
+/** The box an alert says stopped answering ('' when it isn't that kind of alert): the add-on entry, or the machine. */
+export function offTarget(a: any): string {
+  if (!a || a.off || !/not answer|not responding|unreachable|offline|is down|stopped reporting|not reachable/i.test(a.title ?? "")) return "";
+  return a.entry || (a.machine && !String(a.machine).startsWith("addon:") ? a.machine : "");
+}
+
 export class HishoNeedsYouCard extends HishoCard {
   static styles: CSSResultGroup = [cardStyles, css`
     ol.brief { list-style: none; margin: 0; padding: 0; }
@@ -122,6 +128,7 @@ export class HishoNeedsYouCard extends HishoCard {
               ? html`<button class="act" @click=${() => this.alert(i.uid, "unack")}>Un-acknowledge</button>`
               : html`<button class="act primary" @click=${() => this.alert(i.uid, "ack")}>Acknowledge</button>
                      <button class="act" @click=${() => this.alert(i.uid, "snooze")}>Snooze 1 h</button>`}
+            ${!acked ? this.offButton(byId.get(i.uid), can) : ""}
             <button class="act" title="Hisho looks into it and tells you what it found. Changes nothing"
               @click=${() => this.alert(i.uid, "investigate")}>Show me</button>
             <button class="act" @click=${() => this.alert(i.uid, "notify")}>Send to phone</button>
@@ -141,6 +148,16 @@ export class HishoNeedsYouCard extends HishoCard {
     const busy = a.handling?.status === "running";
     return html`<button class="act primary" ?disabled=${busy} @click=${() => this.alert(uid, "handle")}>${
       busy ? a.handling.busy || "Working…" : a.handle}</button>`;
+  }
+
+  /** "I turned it off" (Hisho 2026-12-12, as on Hisho's Needs you): a box that stopped answering because the owner
+   * switched it off is off on purpose, no warning, until it answers again; after that it warns as usual. */
+  private offButton(a: any, can: Set<string>) {
+    const target = offTarget(a);
+    if (!target || !can.has("maintenance.intentional")) return "";
+    return html`<button class="act" title="You switched it off: no warning until it answers again"
+      @click=${() => runAction(this, this.hass, "maintenance.intentional", target, {},
+        `Did you turn ${target} off on purpose? Hisho shows it as off, with no warning, until it answers again. If it stops answering after that, it warns as usual.`)}>I turned it off</button>`;
   }
 
   /** Where Hisho's work on it stands; the integration's description may already say it (then only the link). */

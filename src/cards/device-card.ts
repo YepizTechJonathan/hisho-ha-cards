@@ -78,6 +78,9 @@ export class HishoDeviceCard extends HishoCard {
       <div class="muted">${[a.kind, a.version && "v" + a.version, a.host && "on " + a.host].filter(Boolean).join(" · ")}</div>
       ${a.problems?.length ? html`<ul class="list" style="margin-top:8px">${a.problems.map((p: string) =>
         html`<li><span class="detail">${p}</span></li>`)}</ul>` : ""}
+      ${a.resting?.length ? html`<ul class="list" style="margin-top:8px">${a.resting.map((r: any) =>
+        html`<li><span class="muted">💤 ${r.entry}: ${r.kind === "asleep" ? "asleep" : "off on purpose"}${
+          r.since ? ` since ${new Date(r.since).toLocaleTimeString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}</span></li>`)}</ul>` : ""}
       <div class="row" style="margin-top:10px">
         ${allowedNow.has("addon.run") ? (a.actions ?? []).map((act: any) => html`<button class="act ${act.danger ? "danger" : ""}"
           @click=${() => runAction(this, hass, "addon.run", a.addon, { action: act.id },
