@@ -70,7 +70,7 @@ for (const [tag, , name, description] of CARDS) {
 w.customStrategies = w.customStrategies || [];
 if (!w.customStrategies.some((s: any) => s.type === "hisho")) {
   w.customStrategies.push({ type: "hisho", strategyType: "dashboard", name: "Hisho",
-    description: "A full Hisho dashboard: the house's controls first, then fleet, needs you, machines, devices, add-ons, projects, conversations." });
+    description: "A full Hisho dashboard: fleet, needs you, machines, devices, add-ons, projects, conversations." });
 }
 
 console.info(`%c HISHO-HA-CARDS %c ${VERSION} `, "background:#151515;color:#eee", "background:#444;color:#fff");
