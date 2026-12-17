@@ -84,7 +84,7 @@ export function niceName(hass: HomeAssistant, id: string, room: string): string 
       n = n.slice(room.length).trim();
     }
   }
-  if ((id.startsWith("light.") || id.startsWith("switch.")) && !/light|lamp/i.test(n) && !GARAGE.test(n)) n += " light";   // "Laundry Room light"
+  if ((id.startsWith("light.") || id.startsWith("switch.")) && !/light|lamp/i.test(n) && !GARAGE.test(n) && !NOT_A_LIGHT.test(n)) n += " light";   // "Laundry Room light"
   return n[0] ? n[0].toUpperCase() + n.slice(1) : n;
 }
 
@@ -166,8 +166,8 @@ export function homeModel(hass: HomeAssistant, opts: HomeOptions = {}): HomeMode
 
   const floorLevels = new Map<string, number>();
   for (const t of [...lightsShown, ...shades, ...mediaShown]) {
-    const a = areaOf(hass, t.entity_id);
-    floorLevels.set(t.floor, floorOf(hass, a).level);
+    const level = floorOf(hass, areaOf(hass, t.entity_id)).level;   // a TV with its twin's room has no area: 99
+    floorLevels.set(t.floor, Math.min(level, floorLevels.get(t.floor) ?? 99));
   }
   const floors = [...floorLevels.entries()].sort((a, b) => a[1] - b[1]).map(([f]) => f);
   const byPlace = (a: HomeThing, b: HomeThing) =>

@@ -1,0 +1,156 @@
+import { describe, expect, it, vi } from "vitest";
+import "../src/index";
+import { homeModel, houseLine } from "../src/home";
+
+type Row = [string, string, Record<string, any>?, { device?: string; area?: string; category?: string; hidden?: boolean; platform?: string }?];
+
+/** A small house shaped like Jonathan's (2026-12-17): two floors, lights on light.* and switch.*, the clutter HA adds. */
+function house(rows: Row[] = HOUSE) {
+  const states: Record<string, any> = {};
+  const entities: Record<string, any> = {};
+  for (const [id, state, attrs, reg] of rows) {
+    states[id] = { entity_id: id, state, attributes: attrs ?? {} };
+    entities[id] = { entity_id: id, device_id: reg?.device, area_id: reg?.area, entity_category: reg?.category,
+      hidden: reg?.hidden, platform: reg?.platform };
+  }
+  return {
+    states, entities,
+    devices: { cam: { id: "cam", name: "Side Door" }, rem: { id: "rem", name: "Remote", area_id: "living" } },
+    areas: { living: { area_id: "living", name: "Living Room", floor_id: "f1" }, entrance: { area_id: "entrance", name: "Entrance", floor_id: "f1" },
+      bedroom: { area_id: "bedroom", name: "Bedroom", floor_id: "f2" }, garage: { area_id: "garage", name: "Garage", floor_id: "f1" } },
+    floors: { f2: { floor_id: "f2", name: "2nd", level: 2 }, f1: { floor_id: "f1", name: "1st", level: 1 } },
+    user: { id: "u", name: "Jonathan Yepiz", is_admin: false },
+    config: { time_zone: "America/Los_Angeles" },
+    callService: vi.fn().mockResolvedValue({}),
+    callWS: vi.fn(),
+  } as any;
+}
+
+const HOUSE: Row[] = [
+  ["light.stairs_2", "off", { friendly_name: "Stairs" }, { area: "entrance" }],
+  ["switch.bedroom_light", "on", { friendly_name: "Bedroom-Light" }, { area: "bedroom" }],
+  ["switch.side_door_light", "off", { friendly_name: "Side Door Light" }, { device: "cam", category: "config" }],
+  ["switch.side_door_light_enable", "on", { friendly_name: "Side Door Light Enable" }, { device: "cam", category: "config" }],
+  ["light.u7_pro_led", "on", { friendly_name: "U7 Pro LED" }, { area: "garage" }],
+  ["light.tab6_screen", "unavailable", { friendly_name: "TAB6 Screen" }, { area: "entrance" }],
+  ["switch.garagelight_old", "unavailable", { friendly_name: "Old garage light" }],
+  ["switch.garage_door", "off", { friendly_name: "Garage-Door" }, { area: "garage" }],
+  ["cover.bedroom_bedroom_big_window_covering", "closed", { friendly_name: "Bedroom Big Window Covering" }, { area: "bedroom" }],
+  ["climate.entrance_thermostat", "off", { friendly_name: "Thermostat", current_temperature: 63, temperature: 65,
+    hvac_modes: ["off", "heat", "cool", "heat_cool"], min_temp: 41, max_temp: 93 }, { area: "entrance" }],
+  ["lock.entrance_front_door", "locked", { friendly_name: "Front_Door" }, { area: "entrance" }],
+  ["media_player.lg_webos_tv_oled77c4aua", "off", { friendly_name: "[LG] webOS TV OLED77C4AUA" }, { area: "living" }],
+  ["media_player.lg_webos_tv_oled77c4aua_3", "playing", { friendly_name: "[LG] webOS TV OLED77C4AUA", media_title: "Bluey", volume_level: 0.18 }],
+  ["media_player.shield_7", "idle", { friendly_name: "SHIELD" }],
+  ["media_player.remote_media_player", "off", { friendly_name: "Remote Media Player" }, { device: "rem" }],
+  ["media_player.plex_kids_shield", "unavailable", { friendly_name: "Plex (Kids - SHIELD)" }, { platform: "plex" }],
+  ["camera.side_door", "idle", { friendly_name: "Side Door", entity_picture: "/api/camera_proxy/camera.side_door?token=x" }, { device: "cam" }],
+  ["camera.tab6_screenshot", "idle", { friendly_name: "TAB6 Screenshot" }, { area: "entrance" }],
+  ["scene.good_night", "unknown", { friendly_name: "Good Night!" }],
+  ["scene.good_morning", "unknown", { friendly_name: "Good Morning!" }],
+];
+
+async function mount(config: Record<string, any> = {}, hass = house()) {
+  const el = document.createElement("hisho-home-card") as any;
+  el.setConfig({ type: "custom:hisho-home-card", ...config });
+  el.hass = hass;
+  document.body.appendChild(el);
+  await el.updateComplete;
+  return { el, hass, root: el.shadowRoot as ShadowRoot };
+}
+
+const btn = (root: ShadowRoot, text: string) => {
+  const b = [...root.querySelectorAll("button")].find((x) => x.textContent?.trim() === text);
+  if (!b) throw new Error(`no button "${text}"`);
+  return b as HTMLButtonElement;
+};
+
+describe("the house as the Home card picks it", () => {
+  it("finds the lights by floor, and leaves out LEDs, screens, settings and dead leftovers", () => {
+    const m = homeModel(house());
+    expect(m.lights.map((l) => [l.name, l.room, l.floor])).toEqual([
+      ["Stairs light", "Entrance", "1st"], ["Bedroom Light", "Bedroom", "2nd"], ["Side Door Light", "", ""]]);
+    expect(m.floors).toEqual(["1st", "2nd", ""]);
+  });
+
+  it("keeps the garage door out of the lights, shades get a name he'd say", () => {
+    const m = homeModel(house());
+    expect(m.garage.map((g) => g.entity_id)).toEqual(["switch.garage_door"]);
+    expect(m.shades.map((s) => s.name)).toEqual(["Big shade"]);
+  });
+
+  it("shows one player per TV: no Plex clients, no remote, a roomless copy takes its twin's room", () => {
+    const m = homeModel(house());
+    expect(m.media.map((p) => [p.name, p.room, p.state])).toEqual([["Living Room TV", "Living Room", "playing"]]);
+  });
+
+  it("cameras without screenshots, scenes by name, and the line under the greeting", () => {
+    const m = homeModel(house());
+    expect(m.cameras.map((c) => c.name)).toEqual(["Side Door"]);
+    expect(m.scenes.map((s) => s.name)).toEqual(["Good Morning!", "Good Night!"]);
+    expect(houseLine(m)).toBe("63° inside · 1 light on · front door locked");
+  });
+
+  it("hide, show and names from the card's config", () => {
+    const m = homeModel(house(), { hide: ["light.stairs_2"], show: ["light.u7_pro_led"], names: { "switch.bedroom_light": "Our room" } });
+    expect(m.lights.map((l) => l.name)).toEqual(["U7 Pro LED", "Our room", "Side Door Light"]);
+  });
+});
+
+describe("hisho-home-card", () => {
+  it("works for anyone, not only admins, and without Hisho", async () => {
+    const { root } = await mount();
+    expect(root.textContent).toContain("Jonathan");
+    expect(root.textContent).toContain("63° inside");
+    expect(root.textContent).not.toContain("administrators");
+  });
+
+  it("toggles a light with its own domain's service, and All off turns off only what is on", async () => {
+    const { root, hass } = await mount();
+    (root.querySelector('button.sw[aria-label="Stairs light on"]') as HTMLButtonElement).click();
+    expect(hass.callService).toHaveBeenCalledWith("light", "toggle", {}, { entity_id: "light.stairs_2" });
+    btn(root, "All off").click();
+    expect(hass.callService).toHaveBeenCalledWith("homeassistant", "turn_off", {}, { entity_id: ["switch.bedroom_light"] });
+  });
+
+  it("runs a scene, sets the thermostat a degree up, switches its mode", async () => {
+    const { root, hass } = await mount();
+    btn(root, "Good Night").click();
+    expect(hass.callService).toHaveBeenCalledWith("scene", "turn_on", {}, { entity_id: "scene.good_night" });
+    (root.querySelector('button[aria-label="Warmer"]') as HTMLButtonElement).click();
+    expect(hass.callService).toHaveBeenCalledWith("climate", "set_temperature", { temperature: 66 }, { entity_id: "climate.entrance_thermostat" });
+    btn(root, "Heat").click();
+    expect(hass.callService).toHaveBeenCalledWith("climate", "set_hvac_mode", { hvac_mode: "heat" }, { entity_id: "climate.entrance_thermostat" });
+  });
+
+  it("asks before unlocking the front door or pressing the garage door", async () => {
+    const { root, hass } = await mount();
+    btn(root, "Unlock").click();
+    await new Promise((r) => setTimeout(r, 0));
+    const dialog = root.querySelector("hisho-confirm") as any;
+    expect(dialog.open).toBe(true);
+    expect(dialog.text).toBe("Unlock Front Door?");
+    expect(hass.callService).not.toHaveBeenCalledWith("lock", "unlock", expect.anything(), expect.anything());
+    btn(root, "Press").click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(dialog.text).toBe("Press the Garage Door button? The door opens or closes.");
+  });
+
+  it("shows what's playing with a Pause, and opens shades", async () => {
+    const { root, hass } = await mount();
+    expect(root.textContent).toContain("Bluey");
+    btn(root, "Pause").click();
+    expect(hass.callService).toHaveBeenCalledWith("media_player", "media_play_pause", {}, { entity_id: "media_player.lg_webos_tv_oled77c4aua_3" });
+    btn(root, "Open all").click();
+    expect(hass.callService).toHaveBeenCalledWith("cover", "open_cover", {}, { entity_id: ["cover.bedroom_bedroom_big_window_covering"] });
+  });
+
+  it("has a tab per kind for the phone, only for the kinds the house has", async () => {
+    const { root, el } = await mount();
+    const tabs = [...root.querySelectorAll(".tabs button")].map((b) => b.textContent?.trim());
+    expect(tabs).toEqual(["Lights", "Shades", "Climate", "Doors", "Media", "Cameras"]);
+    btn(root, "Media").click();
+    await el.updateComplete;
+    expect(root.querySelector("section.shown")?.textContent).toContain("Living Room TV");
+  });
+});

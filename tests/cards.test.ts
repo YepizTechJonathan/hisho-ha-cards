@@ -72,18 +72,21 @@ describe("finding Hisho", () => {
 describe("the Hisho dashboard strategy", () => {
   it("builds a view per area from what the integration reports", () => {
     const dash = generateDashboard(fakeHass());
-    expect(dash.views.map((v) => v.path)).toEqual(["overview", "machines", "devices", "addons", "today", "projects", "conversations", "phone", "usage"]);
+    expect(dash.views.map((v) => v.path)).toEqual(["home", "overview", "machines", "devices", "addons", "today", "projects", "conversations", "phone", "usage"]);
     // the Overview is Hisho's Home in HA's own pieces: a greeting in the header, the status counts as badges, then the
     // brief (needs you, today, Ask Hisho) two columns wide beside the ledger (machines, load)
-    const home = dash.views[0];
+    // the house first: the Home view is one wide Home card
+    expect(dash.views[0].sections).toEqual([{ type: "grid", column_span: 4,
+      cards: [{ type: "custom:hisho-home-card", grid_options: { columns: "full" } }] }]);
+    const home = dash.views[1];
     expect(home).toMatchObject({ type: "sections", max_columns: 3, header: { card: { type: "markdown", text_only: true } } });
     expect(home.header!.card).toMatchObject({ content: expect.stringContaining("# Good {{") });
     expect(home.badges!.map((b) => b.name)).toEqual(["machines up", "need you", "jobs"]);
     expect(home.sections!.map((s) => [s.column_span, s.cards.map((c) => c.type)])).toEqual([
       [2, ["custom:hisho-needs-you-card", "todo-list", "custom:hisho-ask-card"]],
       [undefined, ["custom:hisho-fleet-card", "custom:hisho-load-card"]]]);
-    expect(dash.views.slice(1).every((v) => v.type === "sections" && v.max_columns === 4)).toBe(true);
-    const cards = (i: number) => dash.views[i].sections!.map((s) => s.cards);
+    expect(dash.views.filter((v) => v.path !== "overview").every((v) => v.type === "sections" && v.max_columns === 4)).toBe(true);
+    const cards = (i: number) => dash.views[i + 1].sections!.map((s) => s.cards);
     expect(cards(1)[0]).toEqual([{ type: "custom:hisho-pulse-card", grid_options: { columns: "full" } }]); // the pulse first
     expect(cards(1).slice(1).map((c) => c[0].machine)).toEqual(["Hashira Ren", "Souko"]);
     expect(cards(2).map((c) => c.map((x) => x.heading ?? x.device))).toEqual([["Servers", "ionos"], ["Storage", "truenas"]]);
@@ -93,7 +96,7 @@ describe("the Hisho dashboard strategy", () => {
     const glass = { card_mod: { style: HA_CARD_GLASS } };
     expect(cards(4)).toEqual([[{ type: "todo-list", entity: "todo.hisho_today", title: "Today", ...glass }],
       [{ type: "calendar", entities: ["calendar.hisho_due_dates"], initial_view: "dayGridMonth", title: "Due dates", ...full, ...glass }]]);
-    expect(dash.views[2].sections!.map((s) => s.column_span)).toEqual([1, 1]); // as wide as their devices
+    expect(dash.views[3].sections!.map((s) => s.column_span)).toEqual([1, 1]); // as wide as their devices
   });
 
   it("says so when Hisho reports no devices, instead of a view that is only the background", () => {
@@ -700,7 +703,7 @@ describe("setup card", () => {
     expect(hass.callService).toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.hisho_check_my_souko" });
     expect(hass.callService).toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.hisho_end_trust_window" });
     const dash = generateDashboard(hass);
-    expect(dash.views[1].sections![1].cards).toEqual([{ type: "custom:hisho-setup-card", grid_options: { columns: "full" } }]);
+    expect(dash.views[2].sections![1].cards).toEqual([{ type: "custom:hisho-setup-card", grid_options: { columns: "full" } }]);
   });
 
   it("says the last window when closed: where, who opened it, how many tools Claude ran", () => {
@@ -715,7 +718,7 @@ describe("setup card", () => {
   it("is left out for an older integration", async () => {
     const { root } = await mount("hisho-setup-card", {});
     expect(root.querySelector(".lt")).toBeNull();
-    expect(generateDashboard(fakeHass()).views[1].sections![1].cards[0].type).toBe("custom:hisho-machine-card");
+    expect(generateDashboard(fakeHass()).views[2].sections![1].cards[0].type).toBe("custom:hisho-machine-card");
   });
 });
 

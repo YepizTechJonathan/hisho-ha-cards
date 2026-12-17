@@ -37,15 +37,15 @@ export class HishoHomeCard extends HishoCard {
     .eyebrow { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 0 10px;
       font-size: 0.72em; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hisho-text-2); }
     .eyebrow button { letter-spacing: 0; text-transform: none; font-size: 1.3em; }
-    .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 22px; }
+    .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 22px; }
     .g, .scene, .panel { background: #141210; border: 1px solid var(--hisho-line); border-radius: 12px; }
     .g { padding: 12px 16px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
     .g .k { font-size: 0.7em; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hisho-text-2); }
-    .g .v { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 500; }
+    .g .v { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hisho-off); flex: none; }
     .dot.ok { background: var(--hisho-ok); } .dot.lit { background: #F2C46D; } .dot.play { background: var(--hisho-accent); }
     .dot.bad { background: var(--hisho-warn); }
-    .scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
     .scene { padding: 14px 18px; border-left: 3px solid var(--hisho-faint); cursor: pointer; text-align: left;
       font: inherit; color: inherit; }
     .scene:hover, .g:hover { border-color: #3A352F; }
@@ -60,7 +60,7 @@ export class HishoHomeCard extends HishoCard {
       .tabs { display: flex; }
       .cols { grid-template-columns: 1fr; }
       .cols > div > section:not(.shown) { display: none; }
-      .cols > div > section .eyebrow .lbl { display: none; }
+      .cols > div > section .eyebrow .lbl { visibility: hidden; }
     }
     .floor { margin: 14px 0 2px; font-size: 0.66em; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hisho-faint); }
     .row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--hisho-line); }
@@ -77,7 +77,7 @@ export class HishoHomeCard extends HishoCard {
     .pill { padding: 5px 12px; border-radius: 13px; border: 1px solid var(--hisho-line); background: #1A1816;
       color: var(--hisho-text); font: inherit; font-size: 0.78em; cursor: pointer; flex: none; }
     .pill:hover { border-color: #3A352F; }
-    .link { background: none; border: none; padding: 0; color: var(--hisho-accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+    .eyebrow .link, .link { background: none; border: none; padding: 0; color: var(--hisho-accent-text) !important; font: inherit; font-weight: 600; cursor: pointer; }
     .panel { padding: 20px; margin-bottom: 12px; }
     .thermo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .dial { width: 168px; height: 168px; border-radius: 50%; border: 10px solid var(--hisho-line); display: flex;
@@ -93,7 +93,7 @@ export class HishoHomeCard extends HishoCard {
     .modes button.on { border-color: var(--hisho-accent); background: #2A1418; color: var(--hisho-text); }
     .door { display: flex; align-items: center; gap: 12px; }
     .door .n { flex: 1; } .door .n b { display: block; font-family: var(--hisho-serif); font-weight: 600; font-size: 1.1em; }
-    .door .act { padding: 9px 18px; border-radius: 8px; }
+    .door .big { padding: 9px 18px; border-radius: 8px; font-size: 0.9em; }
     .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
     .cam { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #1F1C19;
       border: 1px solid var(--hisho-line); cursor: pointer; padding: 0; }
@@ -259,16 +259,16 @@ export class HishoHomeCard extends HishoCard {
       ${m.locks.map((l) => {
         const locked = l.state === "locked";
         return door(l, l.out ? "bad" : locked ? "ok" : "bad", l.out ? "Not answering" : cap(l.state), l.out ? nothing : locked
-          ? html`<button class="pill act" @click=${() => this.ask(`Unlock ${l.name}?`, () => this.call("lock", "unlock", l.entity_id))}>Unlock</button>`
-          : html`<button class="pill act" @click=${() => this.call("lock", "lock", l.entity_id)}>Lock</button>`);
+          ? html`<button class="pill big" @click=${() => this.ask(`Unlock ${l.name}?`, () => this.call("lock", "unlock", l.entity_id))}>Unlock</button>`
+          : html`<button class="pill big" @click=${() => this.call("lock", "lock", l.entity_id)}>Lock</button>`);
       })}
       ${m.garage.map((gd) => gd.entity_id.startsWith("cover.")
         ? door(gd, gd.state === "closed" ? "ok" : "bad", cap(gd.state), gd.state === "closed"
-          ? html`<button class="pill act" @click=${() => this.ask(`Open ${gd.name}?`, () => this.call("cover", "open_cover", gd.entity_id))}>Open</button>`
-          : html`<button class="pill act" @click=${() => this.call("cover", "close_cover", gd.entity_id)}>Close</button>`)
+          ? html`<button class="pill big" @click=${() => this.ask(`Open ${gd.name}?`, () => this.call("cover", "open_cover", gd.entity_id))}>Open</button>`
+          : html`<button class="pill big" @click=${() => this.call("cover", "close_cover", gd.entity_id)}>Close</button>`)
         // a garage door on a relay (a Shelly) has no open/closed of its own: the press is the wall button
         : door(gd, gd.out ? "bad" : "", gd.out ? "Not answering" : "Opens or closes it, like the wall button",
-          html`<button class="pill act" ?disabled=${gd.out} @click=${() => this.ask(`Press the ${gd.name} button? The door opens or closes.`,
+          html`<button class="pill big" ?disabled=${gd.out} @click=${() => this.ask(`Press the ${gd.name} button? The door opens or closes.`,
             () => this.call("switch", "turn_on", gd.entity_id))}>Press</button>`))}`;
   }
 

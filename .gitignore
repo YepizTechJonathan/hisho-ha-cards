@@ -2,3 +2,5 @@ node_modules/
 dist/*.map
 demo/demo.js
 demo/forest.jpg
+demo/home-house.json
+shots/
