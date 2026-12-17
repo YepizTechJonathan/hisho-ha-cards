@@ -4,17 +4,17 @@
 // anyone on the dashboard (it is the house, not Hisho's admin), and every press goes through Home Assistant.
 import { css, html, nothing, type CSSResultGroup, type PropertyValues, type TemplateResult } from "lit";
 import { HishoCard } from "../base";
-import { homeModel, houseLine, type HomeModel, type HomeThing } from "../home";
+import { asksFirst, homeModel, houseLine, type HomeModel, type HomeThing } from "../home";
 import { hub } from "../model";
 import { confirmDialog } from "../confirm";
-import { moreInfo } from "../actions";
+import { moreInfo, shutdown } from "../actions";
 import { cardStyles } from "../styles";
 import { greeting, localParts } from "../ui";
 import { usageSeen } from "../usage";
 import type { HomeAssistant } from "../hass";
 
 const TABS = [["lights", "Lights"], ["shades", "Shades"], ["climate", "Climate"], ["doors", "Doors"],
-  ["media", "Media"], ["cameras", "Cameras"]] as const;
+  ["switches", "Switches"], ["media", "Media"], ["cameras", "Cameras"], ["computers", "Computers"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 const MODE: Record<string, string> = { off: "Off", heat: "Heat", cool: "Cool", heat_cool: "Auto", auto: "Auto",
@@ -166,8 +166,8 @@ export class HishoHomeCard extends HishoCard {
 
   protected body() {
     const m = homeModel(this.hass, { hide: this.config.hide, show: this.config.show, names: this.config.names });
-    this.watched = new Set([m.lights, m.shades, m.climate, m.locks, m.garage, m.media, m.cameras, m.scenes]
-      .flat().map((t) => t.entity_id));
+    this.watched = new Set([m.lights, m.shades, m.climate, m.locks, m.garage, m.media, m.cameras, m.scenes, m.switches,
+      m.computers].flat().map((t) => t.entity_id));
     const c = this.config;
     for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, ...(c.hisho ?? []).map((h: any) => h.entity)]) {
       if (id) this.watched.add(id);
@@ -198,8 +198,8 @@ export class HishoHomeCard extends HishoCard {
         aria-selected=${tab === id} @click=${() => (this.tab = id)}>${label}</button>`)}</div>
       <div class="cols">
         <div>${sec("lights", this.lights(m))}${sec("shades", this.shades(m))}</div>
-        <div>${sec("climate", this.climate(m))}${sec("doors", this.doors(m))}</div>
-        <div>${sec("media", this.media(m))}${sec("cameras", this.cameras(m))}</div>
+        <div>${sec("climate", this.climate(m))}${sec("doors", this.doors(m))}${sec("switches", this.switches(m))}</div>
+        <div>${sec("media", this.media(m))}${sec("cameras", this.cameras(m))}${sec("computers", this.computers(m))}</div>
       </div>
       ${this.day()}
     `);
@@ -331,6 +331,39 @@ export class HishoHomeCard extends HishoCard {
             <span>${[l.room, l.out ? "not answering" : l.on ? "On" : "Off"].filter(Boolean).join(" · ")}</span></div>
           <button class="sw ${l.on ? "on" : ""}" ?disabled=${l.out} aria-label="${l.name} ${l.on ? "off" : "on"}"
             @click=${() => this.call(l.entity_id.split(".")[0], "toggle", l.entity_id)}></button></div>`;
+      })}`;
+  }
+
+  private switches(m: HomeModel) {
+    if (!m.switches.length) return nothing;
+    return html`<div class="eyebrow"><span class="lbl">Switches</span></div>
+      ${m.switches.map((t) => {
+        const domain = t.entity_id.split(".")[0];
+        const press = () => this.call(domain === "input_boolean" ? "input_boolean" : domain, "toggle", t.entity_id);
+        const ask = asksFirst(t) ? `Turn ${t.on ? "off" : "on"} ${t.name}?` : "";
+        return html`<div class="row ${t.out ? "out" : ""}">
+          <div class="n" @click=${() => moreInfo(this, t.entity_id)}><b>${t.name}</b>
+            <span>${[t.room, t.out ? "not answering" : t.on ? "On" : "Off", ask ? "asks first" : ""].filter(Boolean).join(" · ")}</span></div>
+          <button class="sw ${t.on ? "on" : ""}" ?disabled=${t.out} aria-label="${t.name} ${t.on ? "off" : "on"}"
+            @click=${() => (ask ? this.ask(ask, press) : press())}></button></div>`;
+      })}`;
+  }
+
+  private computers(m: HomeModel) {
+    if (!m.computers.length) return nothing;
+    const admin = !!this.hass.user?.is_admin;
+    let group: boolean | undefined;
+    return html`<div class="eyebrow"><span class="lbl">Computers</span></div>
+      ${m.computers.map((c) => {
+        const head = c.pc !== group ? html`<div class="floor">${c.pc ? "PCs" : "Server room"}</div>` : nothing;
+        group = c.pc;
+        const wake = !c.on && c.wake ? html`<button class="pill" @click=${() => this.call("button", "press", c.wake!)}>Wake</button>` : nothing;
+        const off = c.on && c.shutdown && admin && c.machine
+          ? html`<button class="pill" @click=${() => shutdown(this, this.hass, c.machine, c.name)}>Shut down</button>` : nothing;
+        return html`${head}<div class="row ${c.state === "unavailable" ? "out" : ""}">
+          <i class="dot ${c.on ? "ok" : ""}"></i>
+          <div class="n"><b>${c.name}</b><span>${[c.room, c.state === "up" ? "On" : cap(c.state)].filter(Boolean).join(" · ")}</span></div>
+          ${wake}${off}</div>`;
       })}`;
   }
 

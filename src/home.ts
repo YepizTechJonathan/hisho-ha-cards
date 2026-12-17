@@ -16,6 +16,19 @@ export interface HomeThing {
   s: HassEntity;
 }
 
+export interface HomeComputer {
+  entity_id: string;        // its Hisho state sensor
+  name: string;
+  room: string;
+  /** Hisho's word for it: up, off, parked... */
+  state: string;
+  on: boolean;
+  pc: boolean;
+  wake?: string;            // its Wake button
+  machine: string;          // Hisho's name, for machine.shutdown
+  shutdown: boolean;        // Hisho can shut it down (admins only, asked first)
+}
+
 export interface HomeModel {
   lights: HomeThing[];
   shades: HomeThing[];
@@ -25,6 +38,10 @@ export interface HomeModel {
   media: HomeThing[];
   cameras: HomeThing[];
   scenes: HomeThing[];
+  /** plugs, vents, the desk, a remote's activities...: every other switch that does something in the house */
+  switches: HomeThing[];
+  /** Hisho's machines: PCs, then the server room (Hisho's own machine sensors and Wake buttons) */
+  computers: HomeComputer[];
   floors: string[];      // in order (by level), "" for things in no area
 }
 
@@ -45,6 +62,15 @@ const LIGHT_SWITCH = /light|lamp|lights/i;
 const SWITCH_SETTING = /enable|input lock|flashlight|night mode|disable|moonlight/i;
 const GARAGE = /garage[-_ ]?door/i;
 const MODEL = /webos|oled|shield|google mini|^\[/i;
+// a wall relay (Shelly) in a room is a light unless its name says it is something else (2026-12-17: Overhead, Vanity,
+// Counter... were missed because their names don't say "light")
+const NOT_A_LIGHT_RELAY = /vent|fan|door|power|plug|outlet|pump|heater|desk/i;
+const RELAYS = new Set(["shelly"]);
+// switches from these are house things; anything else (the X32 mixer's 576, Hisho's maintenance, network gear) is not
+const SWITCH_PLATFORMS = new Set(["shelly", "mqtt", "unfoldedcircle", "ef_ble", "tplink", "tuya", "zha", "matter",
+  "sonoff", "kasa", "tasmota", "wemo", "smartthings", "switchbot", "meross", "input_boolean"]);
+const SWITCH_NOISE = /unused|maintenance|agent|screen|mic\b|mic |music assistant|read aloud|wake word|voice satellite|own sounds|dante|mode$|reserve|usb ports|dc 12v|now playing|screensaver|moonlight|gate|camera enabled|pikaraoke|hisho|finance|backup|permit join|leds?\b|night mode/i;
+const ASK_FIRST = /ac ports|ecoflow|outlet|rack|server/i;
 
 function deviceOf(hass: HomeAssistant, id: string) {
   const d = hass.entities[id]?.device_id;
@@ -114,11 +140,14 @@ export function homeModel(hass: HomeAssistant, opts: HomeOptions = {}): HomeMode
   const make = (id: string, onWhen: (s: HassEntity) => boolean) => thing(hass, id, names, onWhen);
   const isOn = (s: HassEntity) => s.state === "on";
   const nameish = (id: string) => `${hass.states[id].attributes.friendly_name ?? ""} ${deviceOf(hass, id)?.name ?? ""}`;
+  const platform = (id: string) => hass.entities[id]?.platform ?? (id.startsWith("input_boolean.") ? "input_boolean" : "");
+  const isRelayLight = (id: string) => RELAYS.has(platform(id)) && !!areaOf(hass, id)
+    && !NOT_A_LIGHT_RELAY.test(nameish(id)) && !GARAGE.test(nameish(id));
 
   const lights = [
     ...domain("light").filter((id) => show.has(id) || !NOT_A_LIGHT.test(nameish(id))),
-    ...domain("switch").filter((id) => show.has(id) || (LIGHT_SWITCH.test(nameish(id)) && !SWITCH_SETTING.test(
-      String(hass.states[id].attributes.friendly_name ?? id)) && !GARAGE.test(nameish(id)))),
+    ...domain("switch").filter((id) => show.has(id) || ((LIGHT_SWITCH.test(nameish(id)) || isRelayLight(id))
+      && !SWITCH_SETTING.test(String(hass.states[id].attributes.friendly_name ?? id)) && !GARAGE.test(nameish(id)))),
   ].map((id) => make(id, isOn));
   // a light that has never answered (no area, unavailable) is a leftover, not a light he uses
   const lightsShown = lights.filter((l) => show.has(l.entity_id) || !(l.out && !l.room));
@@ -129,6 +158,45 @@ export function homeModel(hass: HomeAssistant, opts: HomeOptions = {}): HomeMode
   const garage = [...garageCover,
     ...domain("switch").filter((id) => GARAGE.test(nameish(id)) && !SWITCH_SETTING.test(String(hass.states[id].attributes.friendly_name ?? "")))
       .map((id) => make(id, isOn))];
+
+  const taken = new Set([...lights, ...garage].map((t) => t.entity_id));
+  const switches = [...domain("switch"), ...domain("input_boolean"), ...domain("fan")]
+    .filter((id) => !taken.has(id) && (show.has(id) || (
+      (id.startsWith("fan.") ? !hass.states[`climate.${id.slice(4)}`] : SWITCH_PLATFORMS.has(platform(id)))
+      && !SWITCH_NOISE.test(nameish(id)) && !SWITCH_SETTING.test(String(hass.states[id].attributes.friendly_name ?? ""))
+      && (platform(id) !== "ef_ble" || /ac ports/i.test(nameish(id))))))
+    .map((id) => {
+      const t = make(id, isOn);
+      // niceName adds " light" to a switch; these are not lights
+      if (!/light|lamp/i.test(String(hass.states[id].attributes.friendly_name ?? ""))) t.name = t.name.replace(/ light$/, "");
+      if (/^ac ports$/i.test(t.name.replace(/^\S+\s+/, "")) || /ac ports/i.test(t.name)) {
+        t.name = `${t.room ? t.room + " " : ""}EcoFlow AC outlets`;
+      }
+      return t;
+    })
+    // the server room's power plugs are not house controls: a press there takes a server down
+    .filter((t) => show.has(t.entity_id) || (!(t.out && !t.room) && !/server/i.test(t.room)));
+
+  // Hisho's machines (the hisho integration): its state sensor, and its Wake button when it has one
+  const computers: HomeComputer[] = [];
+  for (const [id, e] of Object.entries(hass.entities)) {
+    if (e.platform !== "hisho" || e.translation_key !== "machine_state" || !hass.states[id] || hide.has(id)) continue;
+    const dev = e.device_id ? hass.devices[e.device_id] : undefined;
+    const full = String(dev?.name_by_user ?? dev?.name ?? id);
+    const kocho = full.match(/^Hashira Kocho (.+)$/);
+    const pc = !!kocho || /souko|plex|pc\b/i.test(full);
+    const s = hass.states[id];
+    const wake = Object.values(hass.entities).find((x) => x.device_id === e.device_id && x.platform === "hisho"
+      && x.translation_key === "wake" && hass.states[x.entity_id] && hass.states[x.entity_id].state !== "unavailable")?.entity_id;
+    const area = dev?.area_id ?? undefined;
+    computers.push({
+      entity_id: id,
+      name: names[id] ?? (kocho ? (kocho[1] === "Main" ? "Main PC" : `${kocho[1]}'s PC`) : full.replace(/^Hashira /, "")),
+      room: area ? hass.areas?.[area]?.name ?? "" : "", state: s.state, on: s.state === "up", pc, wake,
+      machine: String(s.attributes.machine ?? ""), shutdown: (s.attributes.power ?? []).includes("shutdown"),
+    });
+  }
+  computers.sort((a, b) => Number(b.pc) - Number(a.pc) || a.name.localeCompare(b.name));
 
   // one player per TV or speaker: HA often has several (Cast, AirPlay, webOS, a device per app), plus Plex clients
   // a copy HA found again with no room takes the room of its twin (same name), e.g. the bedroom LG
@@ -182,6 +250,8 @@ export function homeModel(hass: HomeAssistant, opts: HomeOptions = {}): HomeMode
     media: mediaShown.sort((a, b) => Number(b.on) - Number(a.on) || byPlace(a, b)),
     cameras,
     scenes: domain("scene").map((id) => make(id, () => false)).sort((a, b) => a.name.localeCompare(b.name)),
+    switches: switches.sort(byPlace),
+    computers,
     floors,
   };
 }
@@ -196,4 +266,9 @@ export function houseLine(m: HomeModel): string {
   const lock = m.locks[0];
   if (lock) parts.push(lock.out ? "front door not answering" : lock.state === "locked" ? "front door locked" : "front door unlocked");
   return parts.join(" · ");
+}
+
+/** A switch that can cut power to something that matters (the server rack's EcoFlow) is asked about first. */
+export function asksFirst(t: HomeThing): boolean {
+  return ASK_FIRST.test(t.name);
 }

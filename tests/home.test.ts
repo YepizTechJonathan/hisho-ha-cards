@@ -194,3 +194,41 @@ describe("hisho-home-card: Jonathan's tablet (clock, Hisho row, Your day)", () =
     expect(hass.callService).toHaveBeenCalledWith("input_boolean", "toggle", {}, { entity_id: "input_boolean.money_on" });
   });
 });
+
+describe("every light, the other switches and the computers (Jonathan 2026-12-17)", () => {
+  const more = (): any => {
+    const h = house();
+    const add = (id: string, state: string, attrs: any, reg: any = {}) => {
+      h.states[id] = { entity_id: id, state, attributes: attrs };
+      h.entities[id] = { entity_id: id, ...reg };
+    };
+    add("switch.overhead", "off", { friendly_name: "Overhead" }, { platform: "shelly", area_id: "bedroom" });
+    add("switch.vent", "off", { friendly_name: "MainBathroomVent" }, { platform: "shelly", area_id: "bedroom" });
+    add("switch.desk", "on", { friendly_name: "Desk" }, { platform: "mqtt" });
+    add("switch.ef_ac_ports", "on", { friendly_name: "DeltaProUltraX AC Ports" }, { platform: "ef_ble", area_id: "garage" });
+    add("switch.ef_usb", "off", { friendly_name: "DeltaProUltraX USB Ports" }, { platform: "ef_ble", area_id: "garage" });
+    add("switch.x32_ch1", "on", { friendly_name: "Mixer - X32 Ch 1 On" }, { platform: "ha_behringer_mixer" });
+    add("switch.kihon_maint", "off", { friendly_name: "Kihon Maintenance" }, { platform: "hisho" });
+    h.devices.pc = { id: "pc", name: "Hashira Kocho Main" };
+    add("sensor.main_state", "off", { machine: "hashira-kocho-main", power: ["shutdown", "wake"] },
+      { platform: "hisho", device_id: "pc", translation_key: "machine_state" });
+    add("button.main_wake", "unknown", {}, { platform: "hisho", device_id: "pc", translation_key: "wake" });
+    return h;
+  };
+
+  it("takes a Shelly wall relay in a room as a light, and leaves the mixer and Hisho's toggles out", () => {
+    const m = homeModel(more());
+    expect(m.lights.map((l) => l.name)).toContain("Overhead light");
+    expect(m.switches.map((t) => t.name)).toEqual(["Garage EcoFlow AC outlets", "Main Bathroom Vent", "Desk"]);
+    expect(m.computers.map((c) => [c.name, c.wake, c.shutdown, c.pc])).toEqual([["Main PC", "button.main_wake", true, true]]);
+  });
+
+  it("asks before cutting the EcoFlow outlets, and wakes a PC with its button", async () => {
+    const { root, hass } = await mount({}, more());
+    (root.querySelector('button.sw[aria-label="Garage EcoFlow AC outlets off"]') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((root.querySelector("hisho-confirm") as any).text).toBe("Turn off Garage EcoFlow AC outlets?");
+    btn(root, "Wake").click();
+    expect(hass.callService).toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.main_wake" });
+  });
+});
