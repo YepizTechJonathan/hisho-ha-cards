@@ -21,9 +21,17 @@ const MODE: Record<string, string> = { off: "Off", heat: "Heat", cool: "Cool", h
   dry: "Dry", fan_only: "Fan" };
 
 export class HishoHomeCard extends HishoCard {
-  static properties = { ...HishoCard.properties, tab: { state: true } };
+  static properties = { ...HishoCard.properties, tab: { state: true }, dayTick: { state: true } };
+  declare dayTick: number;
   declare tab: Tab;
   private watched = new Set<string>();
+  // "Your day" (Jonathan's tablet dashboard, Penpot page 02): to-do lists and calendar events, read from Home
+  // Assistant every minute and whenever a list's count changes
+  private lists: Record<string, any[]> = {};
+  private events: any[] = [];
+  private fetchedAt = 0;
+  private fetchedKey = "";
+  private timer?: number;
 
   constructor() {
     super();
@@ -102,6 +110,22 @@ export class HishoHomeCard extends HishoCard {
       text-shadow: 0 1px 3px #000; }
     .hint { margin-top: 8px; font-size: 0.8em; color: var(--hisho-text-2); }
     .empty { color: var(--hisho-text-2); padding: 8px 0; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+    .clock { text-align: right; flex: none; }
+    .clock b { font-family: var(--hisho-serif); font-weight: 500; font-size: clamp(2.6em, 5vw, 3.6em); line-height: 1; }
+    .clock small { font-family: var(--hisho-mono); color: var(--hisho-text-2); margin-left: 4px; }
+    .clock p { margin: 6px 0 0; color: var(--hisho-text-2); }
+    .glance-label { margin: 18px 0 -10px; font-size: 0.72em; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hisho-text-2); }
+    .day { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--hisho-line); }
+    .day h2 { margin: 0; font-family: var(--hisho-serif); font-weight: 500; font-size: 1.8em; }
+    .day > p { margin: 6px 0 0; color: var(--hisho-text-2); }
+    .tick { width: 18px; height: 18px; border: 1.5px solid var(--hisho-text-2); border-radius: 4px; background: none; padding: 0;
+      cursor: pointer; flex: none; }
+    .tick:hover { border-color: var(--hisho-ok); }
+    .money { background: #141210; border: 1px solid var(--hisho-line); border-radius: 12px; padding: 16px 18px; }
+    .money b { font-family: var(--hisho-serif); font-weight: 600; font-size: 1.1em; }
+    .money .mr { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--hisho-line); font-size: 0.9em; }
+    .money .mr:last-child { border-bottom: none; } .money .mr.warn span:first-child::before { content: "● "; color: var(--hisho-warn); }
   `];
 
   static getStubConfig() {
@@ -144,17 +168,29 @@ export class HishoHomeCard extends HishoCard {
     const m = homeModel(this.hass, { hide: this.config.hide, show: this.config.show, names: this.config.names });
     this.watched = new Set([m.lights, m.shades, m.climate, m.locks, m.garage, m.media, m.cameras, m.scenes]
       .flat().map((t) => t.entity_id));
-    const { date } = localParts(this.hass);
+    const c = this.config;
+    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, ...(c.hisho ?? []).map((h: any) => h.entity)]) {
+      if (id) this.watched.add(id);
+    }
+    this.fetchDay();
+    const { date, time } = localParts(this.hass);
+    const wx = c.weather ? this.hass.states[c.weather] : undefined;
     const tab = this.tab;
     const sec = (id: Tab, inner: TemplateResult | typeof nothing) =>
       inner === nothing ? nothing : html`<section class=${tab === id ? "shown" : ""}>${inner}</section>`;
     const tabs = TABS.filter(([id]) => this.has(m, id));
     return this.frame(html`
-      ${this.config.greeting === false ? nothing : html`<div class="hello">
-        <h1>${greeting(this.hass).replace(/\.$/, "")}</h1>
-        <p>${date} · ${houseLine(m)}</p>
-      </div>`}
+      <div class="top">
+        ${this.config.greeting === false ? html`<span></span>` : html`<div class="hello">
+          <h1>${greeting(this.hass).replace(/\.$/, "")}</h1>
+          <p>${date} · ${houseLine(m)}</p>
+        </div>`}
+        ${c.clock ? html`<div class="clock"><b>${time.replace(/\s?[AP]M$/i, "")}</b><small>${(time.match(/[AP]M$/i) ?? [""])[0]}</small>
+          ${wx ? html`<p>${cap(String(wx.state).replace(/-/g, " "))} · ${temp(wx.attributes.temperature)} outside</p>` : nothing}</div>` : nothing}
+      </div>
+      ${c.hisho?.length ? html`<div class="glance-label">House</div>` : nothing}
       ${this.glance(m)}
+      ${this.hishoGlance()}
       ${m.scenes.length ? html`<div class="eyebrow">Scenes</div>
         <div class="scenes">${m.scenes.map((s) => html`<button class="scene" @click=${() => this.call("scene", "turn_on", s.entity_id)}>
           <b>${s.name.replace(/!$/, "")}</b></button>`)}</div>` : nothing}
@@ -165,7 +201,96 @@ export class HishoHomeCard extends HishoCard {
         <div>${sec("climate", this.climate(m))}${sec("doors", this.doors(m))}</div>
         <div>${sec("media", this.media(m))}${sec("cameras", this.cameras(m))}</div>
       </div>
+      ${this.day()}
     `);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  /** The lists and the calendar: again after a minute, or at once when a list's count changed. */
+  private fetchDay() {
+    const c = this.config;
+    // the clock and the lists move every minute even when nothing in the house changes
+    if (!this.timer && (c.clock || c.needs_you || c.today || c.calendar)) {
+      this.timer = window.setInterval(() => { this.fetchedAt = 0; this.requestUpdate(); }, 30_000);
+    }
+    if (!c.needs_you && !c.today && !c.calendar) return;
+    const key = [c.needs_you, c.today].map((id) => (id ? this.hass.states[id]?.state : "")).join("|");
+    if (key === this.fetchedKey && Date.now() - this.fetchedAt < 60_000) return;
+    this.fetchedKey = key;
+    this.fetchedAt = Date.now();
+    const done = () => { this.dayTick = Date.now(); };
+    for (const id of [c.needs_you, c.today].filter(Boolean) as string[]) {
+      this.hass.callWS<any>({ type: "todo/item/list", entity_id: id })
+        .then((r) => { this.lists[id] = (r?.items ?? []).filter((i: any) => i.status === "needs_action"); done(); }).catch(() => {});
+    }
+    if (c.calendar && this.hass.callApi) {
+      const start = new Date(), end = new Date(Date.now() + 7 * 86400_000);
+      this.hass.callApi<any[]>("GET", `calendars/${c.calendar}?start=${start.toISOString()}&end=${end.toISOString()}`)
+        .then((r) => { this.events = r ?? []; done(); }).catch(() => {});
+    }
+  }
+
+  private hishoGlance() {
+    const rows: any[] = this.config.hisho ?? [];
+    if (!rows.length) return nothing;
+    return html`<div class="glance-label">Hisho</div><div class="glance">${rows.map((h) => {
+      const s = this.hass.states[h.entity];
+      const n = s ? Number(s.state) : NaN;
+      const tone = !s || OUT_STATES.has(s.state) ? "" : h.tone === "warn" && n > 0 ? "bad" : n > 0 ? "ok" : "";
+      return html`<button class="g" @click=${() => moreInfo(this, h.entity)}><div class="k">${h.name}</div>
+        <div class="v"><i class="dot ${tone}"></i>${s ? (OUT_STATES.has(s.state) ? "–" : s.state) + (h.unit ? " " + h.unit : "") : "–"}</div></button>`;
+    })}</div>`;
+  }
+
+  /** Your day: what needs you, today's list, the calendar and money, in the same look as the house. */
+  private day() {
+    const c = this.config;
+    if (!c.needs_you && !c.today && !c.calendar && !c.money) return nothing;
+    const list = (id: string | undefined, title: string) => {
+      if (!id) return nothing;
+      const items = this.lists[id] ?? [];
+      const shown = items.slice(0, c.day_limit ?? 5);
+      return html`<section><div class="eyebrow"><span>${title} · ${items.length}</span>
+          ${items.length > shown.length ? html`<button class="link" @click=${() => moreInfo(this, id)}>All ${items.length} ›</button>` : nothing}</div>
+        ${shown.length ? shown.map((i) => {
+          const parts = String(i.summary).split(/:\s+/);
+          const raw = parts.length > 1 ? parts.slice(parts.length > 2 ? 2 : 1).join(": ") : String(i.summary);
+          const text = raw[0] ? raw[0].toUpperCase() + raw.slice(1) : raw;
+          const from = parts.length > 1 ? parts.slice(0, parts.length > 2 ? 2 : 1).join(" · ") : "";
+          return html`<div class="row"><button class="tick" aria-label="Done: ${i.summary}" @click=${() => this.tickItem(id, i)}></button>
+            <div class="n"><b>${text}</b><span>${from}</span></div></div>`;
+        }) : html`<div class="empty">Nothing here.</div>`}</section>`;
+    };
+    const money = c.money ? this.hass.states[c.money] : undefined;
+    const showMoney = money && money.state !== "off" && money.attributes.on_tablet !== false;
+    return html`<div class="day"><h2>Your day</h2><p>From Hisho: what needs you, your list, your calendar and money</p>
+      <div class="cols">
+        <div>${list(c.needs_you, "Needs you")}</div>
+        <div>${list(c.today, "Today")}</div>
+        <div>
+          ${c.calendar ? html`<section><div class="eyebrow"><span>Calendar</span></div>
+            ${this.events.length ? this.events.slice(0, 5).map((e) => html`<div class="row"><div class="n">
+              <b>${String(e.summary).replace(/^\S+\s+\w+:\s*/u, "")}</b><span>${when(this.hass, e)}</span></div></div>`)
+              : html`<div class="empty">Nothing in the next 7 days.</div>`}</section>` : nothing}
+          ${c.money ? html`<section><div class="eyebrow"><span>${money?.attributes.title ?? "Money"}</span>
+              ${c.money_switch ? html`<button class="link" @click=${() => this.call("input_boolean", "toggle", c.money_switch)}>
+                ${this.hass.states[c.money_switch]?.state === "on" ? "Hide on tablets" : "Show on tablets"}</button>` : nothing}</div>
+            ${showMoney ? html`<div class="money"><b>${money!.state}</b>${(money!.attributes.rows ?? []).map((r: any) => html`<div class="mr ${r.state === "warn" ? "warn" : ""}">
+              <span>${r.label}</span><span class="sub">${r.value}${r.detail ? " · " + r.detail : ""}</span></div>`)}</div>`
+              : html`<div class="empty">Money is hidden on the tablets.</div>`}</section>` : nothing}
+        </div>
+      </div></div>`;
+  }
+
+  private async tickItem(list: string, item: any) {
+    await this.hass.callService("todo", "update_item", { item: item.uid, status: "completed" }, { entity_id: list });
+    this.lists[list] = (this.lists[list] ?? []).filter((i) => i.uid !== item.uid);
+    this.dayTick = Date.now();
   }
 
   private has(m: HomeModel, id: Tab): boolean {
@@ -298,6 +423,18 @@ export class HishoHomeCard extends HishoCard {
         <span>${c.name}</span></button>`)}</div>
       <div class="hint">Tap a camera for live view</div>`;
   }
+}
+
+const OUT_STATES = new Set(["unavailable", "unknown"]);
+
+/** When a calendar event is, in Home Assistant's time zone: "Fri Dec 18 · 9:45 PM", or the day alone. */
+function when(hass: HomeAssistant, e: any): string {
+  const tz = hass.config?.time_zone;
+  if (e.start?.date) {
+    return new Date(e.start.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+  const d = new Date(e.start?.dateTime ?? e.start);
+  return d.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
 }
 
 function cap(s: string): string {

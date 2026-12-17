@@ -154,3 +154,43 @@ describe("hisho-home-card", () => {
     expect(root.querySelector("section.shown")?.textContent).toContain("Living Room TV");
   });
 });
+
+describe("hisho-home-card: Jonathan's tablet (clock, Hisho row, Your day)", () => {
+  const day = (hass: any) => {
+    hass.states["sensor.hisho_needs_you"] = { entity_id: "sensor.hisho_needs_you", state: "2", attributes: {} };
+    hass.states["todo.hisho_needs_you"] = { entity_id: "todo.hisho_needs_you", state: "2", attributes: {} };
+    hass.states["sensor.finance_jonathan"] = { entity_id: "sensor.finance_jonathan", state: "1 bill due soon",
+      attributes: { title: "Bills & budget", on_tablet: true, rows: [{ label: "EMWD water", value: "about $76.87", detail: "Dec 24", state: "ok" }] } };
+    hass.states["input_boolean.money_on"] = { entity_id: "input_boolean.money_on", state: "on", attributes: {} };
+    hass.callWS = vi.fn().mockResolvedValue({ items: [
+      { uid: "a", summary: "Email: Personal: deadline from CORSAIR", status: "needs_action" },
+      { uid: "b", summary: "Done already", status: "completed" }] });
+    hass.callApi = vi.fn().mockResolvedValue([{ summary: "🟪 Personal: Amys Birthday", start: { date: "2026-12-20" } }]);
+    return hass;
+  };
+  const cfg = { clock: true, hisho: [{ entity: "sensor.hisho_needs_you", name: "Needs you", tone: "warn" }],
+    needs_you: "todo.hisho_needs_you", calendar: "calendar.mine", money: "sensor.finance_jonathan", money_switch: "input_boolean.money_on" };
+
+  it("shows the Hisho row, what needs you, the calendar and money in the same look", async () => {
+    const { el, root } = await mount(cfg, day(house()));
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    const text = root.textContent!;
+    expect(text).toContain("Your day");
+    expect(text).toContain("Deadline from CORSAIR");     // its source under it, the first letter capital
+    expect(text).not.toContain("Done already");
+    expect(text).toContain("Amys Birthday");
+    expect(text).toContain("EMWD water");
+    expect(root.querySelector(".clock")).toBeTruthy();
+  });
+
+  it("ticks an item done in its own list, and hides money with the switch", async () => {
+    const { el, root, hass } = await mount(cfg, day(house()));
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    (root.querySelector("button.tick") as HTMLButtonElement).click();
+    expect(hass.callService).toHaveBeenCalledWith("todo", "update_item", { item: "a", status: "completed" }, { entity_id: "todo.hisho_needs_you" });
+    btn(root, "Hide on tablets").click();
+    expect(hass.callService).toHaveBeenCalledWith("input_boolean", "toggle", {}, { entity_id: "input_boolean.money_on" });
+  });
+});
