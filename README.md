@@ -23,7 +23,8 @@ strategy:
   type: custom:hisho
 ```
 
-Views: **Overview** (a greeting with the day and one sentence on how things are, status badges, live tiles with
+Views: **Home** (the house's controls, first: at a glance, scenes, lights by floor, shades, the thermostat, doors,
+TVs and speakers, cameras; tabs on a phone), **Overview** (a greeting with the day and one sentence on how things are, status badges, live tiles with
 their last 24 hours, machines, needs you, jobs), **Machines**, **Devices** (servers, VMs,
 storage...), **Add-ons**, **Projects**, **Conversations** (what people asked Hisho through Assist, 30 days;
 needs the hisho integration 1.8.0), **Phone**. It follows your fleet: a new machine or box appears on its
@@ -52,6 +53,7 @@ strategy:
 
 | Card | Shows | Does |
 |---|---|---|
+| `custom:hisho-home-card` | the house's controls, picked from Home Assistant's own areas, floors and entities (no Hisho needed, any user): at a glance, scenes, lights, shades, climate, doors, media, cameras | toggles, All off, open/close shades, thermostat set and mode, lock (unlock and the garage door ask first), play/pause, power. Takes `hide:`, `show:` (entity ids) and `names:` ({entity_id: name}); on the Hisho dashboard set them with the strategy's `home:` |
 | `custom:hisho-fleet-card` | every machine as a rack list, grouped by area (`look: lights` for only the lights) | a tap opens its readings: wake, park, maintenance (machine and fleet) |
 | `custom:hisho-load-card` | the running machines' memory or GPU as thin lines, busiest first (`limit:`) | a tap opens the reading's history |
 | `custom:hisho-ask-card` | Ask Hisho anything, the answer under it | — |
