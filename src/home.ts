@@ -52,6 +52,8 @@ export interface HomeOptions {
   show?: string[];
   /** better names: {entity_id: name} */
   names?: Record<string, string>;
+  /** a machine shown on its own (his Main PC), left out of Computers */
+  skipMachine?: string;
 }
 
 const OUT = new Set(["unavailable", "unknown"]);
@@ -64,7 +66,7 @@ const GARAGE = /garage[-_ ]?door/i;
 const MODEL = /webos|oled|shield|google mini|^\[/i;
 // a wall relay (Shelly) in a room is a light unless its name says it is something else (2026-12-17: Overhead, Vanity,
 // Counter... were missed because their names don't say "light")
-const NOT_A_LIGHT_RELAY = /vent|fan|door|power|plug|outlet|pump|heater|desk/i;
+const NOT_A_LIGHT_RELAY = /vent|fan|power|plug|outlet|pump|heater|unused/i;   // Side Door is a light (Jonathan 12-17)
 const RELAYS = new Set(["shelly"]);
 // switches from these are house things; anything else (the X32 mixer's 576, Hisho's maintenance, network gear) is not
 const SWITCH_PLATFORMS = new Set(["shelly", "mqtt", "unfoldedcircle", "ef_ble", "tplink", "tuya", "zha", "matter",
@@ -181,6 +183,7 @@ export function homeModel(hass: HomeAssistant, opts: HomeOptions = {}): HomeMode
   const computers: HomeComputer[] = [];
   for (const [id, e] of Object.entries(hass.entities)) {
     if (e.platform !== "hisho" || e.translation_key !== "machine_state" || !hass.states[id] || hide.has(id)) continue;
+    if (opts.skipMachine && hass.states[id].attributes.machine === opts.skipMachine) continue;   // shown on its own
     const dev = e.device_id ? hass.devices[e.device_id] : undefined;
     const full = String(dev?.name_by_user ?? dev?.name ?? id);
     const kocho = full.match(/^Hashira Kocho (.+)$/);

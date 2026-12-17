@@ -101,7 +101,9 @@ export class HishoHomeCard extends HishoCard {
     .modes button.on { border-color: var(--hisho-accent); background: #2A1418; color: var(--hisho-text); }
     .door { display: flex; align-items: center; gap: 12px; }
     .door .n { flex: 1; } .door .n b { display: block; font-family: var(--hisho-serif); font-weight: 600; font-size: 1.1em; }
-    .door .big { padding: 9px 18px; border-radius: 8px; font-size: 0.9em; }
+    .door .big, .pc .big { padding: 9px 18px; border-radius: 8px; font-size: 0.9em; }
+    .pc { display: flex; align-items: center; gap: 12px; margin: 22px 0 0; }
+    .pc .n { flex: 1; } .pc .n b { display: block; font-family: var(--hisho-serif); font-weight: 600; font-size: 1.25em; }
     .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
     .cam { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #1F1C19;
       border: 1px solid var(--hisho-line); cursor: pointer; padding: 0; }
@@ -165,11 +167,13 @@ export class HishoHomeCard extends HishoCard {
   }
 
   protected body() {
-    const m = homeModel(this.hass, { hide: this.config.hide, show: this.config.show, names: this.config.names });
+    const m = homeModel(this.hass, { hide: this.config.hide, show: this.config.show, names: this.config.names,
+      skipMachine: this.config.main_pc?.machine });
     this.watched = new Set([m.lights, m.shades, m.climate, m.locks, m.garage, m.media, m.cameras, m.scenes, m.switches,
       m.computers].flat().map((t) => t.entity_id));
     const c = this.config;
-    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, ...(c.hisho ?? []).map((h: any) => h.entity)]) {
+    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, c.main_pc?.state,
+      ...(c.hisho ?? []).map((h: any) => h.entity)]) {
       if (id) this.watched.add(id);
     }
     this.fetchDay();
@@ -191,6 +195,7 @@ export class HishoHomeCard extends HishoCard {
       ${c.hisho?.length ? html`<div class="glance-label">House</div>` : nothing}
       ${this.glance(m)}
       ${this.hishoGlance()}
+      ${this.mainPc()}
       ${m.scenes.length ? html`<div class="eyebrow">Scenes</div>
         <div class="scenes">${m.scenes.map((s) => html`<button class="scene" @click=${() => this.call("scene", "turn_on", s.entity_id)}>
           <b>${s.name.replace(/!$/, "")}</b></button>`)}</div>` : nothing}
@@ -233,6 +238,27 @@ export class HishoHomeCard extends HishoCard {
       this.hass.callApi<any[]>("GET", `calendars/${c.calendar}?start=${start.toISOString()}&end=${end.toISOString()}`)
         .then((r) => { this.events = r ?? []; done(); }).catch(() => {});
     }
+  }
+
+  /** His own PC, right at hand (Jonathan 2026-12-17: "Main PC should be handy since it is the one I use"): its power
+   *  board's buttons, like the ones on the case (Power, Reset, Force off), each asked first when it would cut it off. */
+  private mainPc() {
+    const p = this.config.main_pc;
+    if (!p?.power) return nothing;
+    const name = p.name ?? "Main PC";
+    const s = p.state ? this.hass.states[p.state] : undefined;
+    const on = s?.state === "on";
+    const press = (id: string, ask?: string) => () => (ask ? this.ask(ask, () => this.call("button", "press", id))
+      : this.call("button", "press", id));
+    return html`<div class="glance-label">Your PC</div><div class="panel pc">
+      <i class="dot ${on ? "ok" : ""}"></i>
+      <div class="n" @click=${() => s && moreInfo(this, p.state)}><b>${name}</b>
+        <span class="sub">${!s || OUT_STATES.has(s.state) ? "power board not answering" : on ? "On" : "Off"}</span></div>
+      <button class="pill big" @click=${press(p.power, on ? `Press ${name}'s power button? It is on, so it shuts down.` : undefined)}>
+        ${on ? "Power off" : "Power on"}</button>
+      ${p.reset ? html`<button class="pill big" @click=${press(p.reset, `Reset ${name}? Anything unsaved on it is lost.`)}>Reset</button>` : nothing}
+      ${p.force_off ? html`<button class="pill big" @click=${press(p.force_off, `Force ${name} off? It cuts the power: anything unsaved is lost.`)}>Force off</button>` : nothing}
+    </div>`;
   }
 
   private hishoGlance() {
@@ -357,7 +383,7 @@ export class HishoHomeCard extends HishoCard {
       ${m.computers.map((c) => {
         const head = c.pc !== group ? html`<div class="floor">${c.pc ? "PCs" : "Server room"}</div>` : nothing;
         group = c.pc;
-        const wake = !c.on && c.wake ? html`<button class="pill" @click=${() => this.call("button", "press", c.wake!)}>Wake</button>` : nothing;
+        const wake = !c.on && c.wake ? html`<button class="pill" @click=${() => this.call("button", "press", c.wake!)}>Power on</button>` : nothing;
         const off = c.on && c.shutdown && admin && c.machine
           ? html`<button class="pill" @click=${() => shutdown(this, this.hass, c.machine, c.name)}>Shut down</button>` : nothing;
         return html`${head}<div class="row ${c.state === "unavailable" ? "out" : ""}">

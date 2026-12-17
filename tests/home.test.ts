@@ -220,6 +220,7 @@ describe("every light, the other switches and the computers (Jonathan 2026-12-17
     const m = homeModel(more());
     expect(m.lights.map((l) => l.name)).toContain("Overhead light");
     expect(m.switches.map((t) => t.name)).toEqual(["Garage EcoFlow AC outlets", "Main Bathroom Vent", "Desk"]);
+    expect(homeModel(more(), { show: [] }).lights.some((l) => l.entity_id === "switch.vent")).toBe(false);
     expect(m.computers.map((c) => [c.name, c.wake, c.shutdown, c.pc])).toEqual([["Main PC", "button.main_wake", true, true]]);
   });
 
@@ -228,7 +229,23 @@ describe("every light, the other switches and the computers (Jonathan 2026-12-17
     (root.querySelector('button.sw[aria-label="Garage EcoFlow AC outlets off"]') as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
     expect((root.querySelector("hisho-confirm") as any).text).toBe("Turn off Garage EcoFlow AC outlets?");
-    btn(root, "Wake").click();
+    btn(root, "Power on").click();
     expect(hass.callService).toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.main_wake" });
+  });
+
+  it("puts his Main PC at hand with its power board's buttons, and leaves it out of Computers", async () => {
+    const h = more();
+    h.states["binary_sensor.mainpc_power_state"] = { entity_id: "binary_sensor.mainpc_power_state", state: "on", attributes: {} };
+    const cfg = { main_pc: { machine: "hashira-kocho-main", state: "binary_sensor.mainpc_power_state",
+      power: "button.mainpc_power_button", reset: "button.mainpc_reset_button", force_off: "button.mainpc_force_power_off" } };
+    expect(homeModel(h, { skipMachine: "hashira-kocho-main" }).computers).toEqual([]);
+    const { root, hass } = await mount(cfg, h);
+    btn(root, "Power off").click();
+    await new Promise((r) => setTimeout(r, 0));
+    const dialog = root.querySelector("hisho-confirm") as any;
+    expect(dialog.text).toBe("Press Main PC's power button? It is on, so it shuts down.");
+    expect(hass.callService).not.toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.mainpc_power_button" });
+    expect(btn(root, "Reset")).toBeTruthy();
+    expect(btn(root, "Force off")).toBeTruthy();
   });
 });
