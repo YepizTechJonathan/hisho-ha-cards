@@ -31,6 +31,8 @@ const THEME = "Hisho";
 export interface StrategyConfig {
   /** The dashboard's picture: a URL ("/local/my-photo.jpg"), or "" for none (just the colours). */
   background?: string;
+  /** The Home view's card: entities to leave out (`hide`), to show anyway (`show`), better `names`. */
+  home?: { hide?: string[]; show?: string[]; names?: Record<string, string> };
 }
 
 /** Home Assistant's own cards in Hisho's dark glass, when card-mod is installed (without it they keep the theme). */
@@ -168,6 +170,9 @@ export function generateDashboard(hass: HomeAssistant, config: StrategyConfig = 
   const background = viewBackground(config.background);
   const invoicing = addons.find((a) => /invoic/i.test(a.name) || /invoic/i.test(String(hass.states[entityId(a, "addon_status") ?? ""]?.attributes.addon ?? "")));
   const views: View[] = [
+      // The house first (Jonathan 2026-12-17): the dashboard is the house's controller, so it opens on its controls.
+      { title: "Home", path: "home", icon: "mdi:home", type: "sections", max_columns: 4,
+        sections: [{ type: "grid", column_span: 4, cards: [{ type: "custom:hisho-home-card", ...(config.home ?? {}), ...FULL }] }] },
       // Hisho's Home as Home Assistant builds it: the greeting and the status counts in the view's header, then
       // the brief (what needs you, today, Ask Hisho) beside the ledger (machines, load, money). A phone stacks them.
       { title: "Overview", path: "overview", icon: "mdi:view-dashboard", type: "sections", max_columns: 3,

@@ -14,14 +14,17 @@ import { HishoChatCard } from "./cards/chat-card";
 import { HishoCalendarCard } from "./cards/calendar-card";
 import { HishoAddonCard } from "./cards/addon-card";
 import { HishoUsageCard } from "./cards/usage-card";
+import { HishoHomeCard } from "./cards/home-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
-export const VERSION = "0.18.1";
+export const VERSION = "0.19.0";
 
 registerIcons();
 
 const CARDS: [string, CustomElementConstructor, string, string][] = [
+  ["hisho-home-card", HishoHomeCard, "Hisho home",
+    "The house's controls on one page: at a glance, scenes, lights, shades, climate, doors, media and cameras (tabs on a phone). For everyone, not only admins."],
   ["hisho-control-center-card", HishoControlCenterCard, "Hisho control center",
     "Hisho's Overview in one wide card: your day, decisions, what Hisho is doing and did, Ask Hisho. Best in a panel view."],
   ["hisho-pulse-card", HishoPulseCard, "Hisho pulse", "Machines online, needs you, jobs, sync conflicts, with their last 24 hours."],
@@ -67,7 +70,7 @@ for (const [tag, , name, description] of CARDS) {
 w.customStrategies = w.customStrategies || [];
 if (!w.customStrategies.some((s: any) => s.type === "hisho")) {
   w.customStrategies.push({ type: "hisho", strategyType: "dashboard", name: "Hisho",
-    description: "A full Hisho dashboard: fleet, needs you, machines, devices, add-ons, projects, conversations." });
+    description: "A full Hisho dashboard: the house's controls first, then fleet, needs you, machines, devices, add-ons, projects, conversations." });
 }
 
 console.info(`%c HISHO-HA-CARDS %c ${VERSION} `, "background:#151515;color:#eee", "background:#444;color:#fff");
