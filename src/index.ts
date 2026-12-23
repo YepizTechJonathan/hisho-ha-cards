@@ -18,7 +18,7 @@ import { HishoHomeCard } from "./cards/home-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
-export const VERSION = "0.20.0";
+export const VERSION = "0.21.0";
 
 registerIcons();
 
