@@ -162,11 +162,12 @@ export class HishoKidCard extends LitElement {
         <div class="wx">${(this.forecast ?? []).map((f) => html`<div>${new Date(f.datetime).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}<b>${Math.round(f.temperature)}°</b></div>`)}</div>
       </div>
       ${this.config.house?.length ? html`<div class="panel wide"><i class="rivet"></i><div class="t">BASE LIGHTS <b>${this.config.house.filter((r) => this.st(r.entity)?.state === "on").length} ON</b></div>
-        <div class="tiles grid">${this.config.house.map((r) => {
+        <div class="flicks">${this.config.house.map((r) => {
           const s = this.st(r.entity), lab = this.label(r.entity, s);
-          return html`<button class="tile ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} @click=${() => this.toggle(r.entity)}>
-            <div class="n">${(r.name ?? s?.attributes.friendly_name ?? r.entity).toUpperCase()}</div>
-            <div class="s">${lab.toUpperCase()} // TAP</div></button>`;
+          // a wall toggle on a riveted plate: the lever flicks up for on, the lamp glows
+          return html`<button class="flick ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} aria-label=${r.name ?? r.entity} @click=${() => this.toggle(r.entity)}>
+            <span class="lamp"></span><span class="plate"><i></i><i></i><i></i><i></i><span class="slot"><span class="lever"></span></span></span>
+            <span class="tag">${(r.name ?? s?.attributes.friendly_name ?? r.entity).toUpperCase()}</span><span class="st">${lab.toUpperCase()}</span></button>`;
         })}</div></div>` : nothing}</div>`;
   }
 
@@ -205,10 +206,12 @@ export class HishoKidCard extends LitElement {
         <div class="days">${(this.forecast ?? []).map((f) => html`<div class="day">${new Date(f.datetime).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}<br>${Math.round(f.temperature)}°</div>`)}</div>
       </div>
       ${this.config.house?.length ? html`<div class="stone wide"><div class="bar">HOUSE LIGHTS</div>
-        <div class="slots">${this.config.house.map((r) => {
+        <div class="levers">${this.config.house.map((r) => {
           const s = this.st(r.entity), lab = this.label(r.entity, s);
-          return html`<button class="slot ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} @click=${() => this.toggle(r.entity)}>
-            <span class="pix light ${lab === "on" ? "" : "dim"}"></span>${r.name ?? s?.attributes.friendly_name ?? r.entity}<small>${lab}</small></button>`;
+          // a redstone lamp over a lever on cobblestone: pull the lever, the lamp lights
+          return html`<button class="mlever ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} aria-label=${r.name ?? r.entity} @click=${() => this.toggle(r.entity)}>
+            <span class="rlamp"></span><span class="cobble"><span class="stick"></span></span>
+            <span class="sign">${r.name ?? s?.attributes.friendly_name ?? r.entity}</span></button>`;
         })}</div></div>` : nothing}</div>`;
   }
 
@@ -238,6 +241,45 @@ export class HishoKidCard extends LitElement {
     .wide { grid-column: 1 / -1; }
     .tiles.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .tile:disabled, .slot:disabled { opacity: .45; cursor: default; }
+    /* Oli: flick switches */
+    .flicks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
+    .flick { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px 10px; color: inherit;
+      border: 1px solid #263532; background: rgba(5,9,9,.55); }
+    .flick:disabled { opacity: .4; cursor: default; }
+    .flick .lamp { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #5a3a22, #1e140c); border: 2px solid #3a3a36; }
+    .flick.on .lamp { background: radial-gradient(circle at 35% 35%, #ffe3b0, #E88A3A 60%, #a3521b); box-shadow: 0 0 14px 3px rgba(232,138,58,.7); }
+    .flick .plate { position: relative; width: 56px; height: 84px; border-radius: 4px; border: 1px solid #0c1112;
+      background: linear-gradient(135deg, #5c6663, #3a4341 45%, #2a3130); box-shadow: inset 1px 1px 0 rgba(255,255,255,.18), 0 3px 6px rgba(0,0,0,.6); }
+    .flick .plate i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9aa3a0, #2a2f2e); }
+    .flick .plate i:nth-child(1) { left: 5px; top: 5px; } .flick .plate i:nth-child(2) { right: 5px; top: 5px; }
+    .flick .plate i:nth-child(3) { left: 5px; bottom: 5px; } .flick .plate i:nth-child(4) { right: 5px; bottom: 5px; }
+    .flick .slot { position: absolute; left: 50%; top: 50%; width: 14px; height: 40px; transform: translate(-50%, -50%); border-radius: 7px;
+      background: #070a0a; box-shadow: inset 0 2px 4px #000; }
+    .flick .lever { position: absolute; left: 1px; width: 12px; height: 26px; border-radius: 6px; top: 13px; transition: top .15s ease, background .15s;
+      background: linear-gradient(90deg, #8d9592, #e4e9e6 45%, #7b8380); box-shadow: 0 4px 3px rgba(0,0,0,.7); }
+    .flick.on .lever { top: 1px; box-shadow: 0 -4px 3px rgba(0,0,0,.7); }
+    .flick .tag { font-family: Teko, sans-serif; font-size: 20px; line-height: 1; color: #ece6d6; letter-spacing: 1px; text-align: center;
+      background: #12191a; border: 1px solid #2c3d3a; padding: 3px 8px 1px; min-height: 18px; }
+    .flick .st { font-size: 11px; letter-spacing: 3px; color: #7f8f8c; } .flick.on .st { color: #E88A3A; }
+    /* Benji: redstone lamp over a lever */
+    .levers { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; padding: 14px; }
+    .mlever { display: flex; flex-direction: column; align-items: center; gap: 0; border: none; background: none; padding: 0; color: #2b2b2b; }
+    .mlever:disabled { opacity: .4; cursor: default; }
+    .rlamp { width: 56px; height: 56px; border: 3px solid #1f1f1f; image-rendering: pixelated;
+      background: repeating-linear-gradient(0deg, transparent 0 13px, rgba(0,0,0,.35) 13px 14px), repeating-linear-gradient(90deg, transparent 0 13px, rgba(0,0,0,.35) 13px 14px),
+        radial-gradient(circle at 50% 50%, #7a3a1a 0 30%, #4a2412 31% 100%); box-shadow: inset 4px 4px 0 #6b3a20, inset -4px -4px 0 #2a140a; }
+    .mlever.on .rlamp { background: repeating-linear-gradient(0deg, transparent 0 13px, rgba(120,60,0,.45) 13px 14px), repeating-linear-gradient(90deg, transparent 0 13px, rgba(120,60,0,.45) 13px 14px),
+        radial-gradient(circle at 50% 50%, #fff4b0 0 30%, #ffc23a 31% 100%); box-shadow: inset 4px 4px 0 #fff0a0, inset -4px -4px 0 #c97a12, 0 0 22px 6px rgba(255,200,60,.75); }
+    .cobble { position: relative; width: 56px; height: 56px; border: 3px solid #1f1f1f; border-top: none;
+      background: conic-gradient(from 90deg at 50% 50%, #8a8a8a 0 25%, #6e6e6e 0 50%, #7c7c7c 0 75%, #5f5f5f 0) 0 0 / 14px 14px, #7a7a7a;
+      box-shadow: inset 3px 3px 0 rgba(255,255,255,.2), inset -3px -3px 0 rgba(0,0,0,.3); }
+    .cobble::after { content: ""; position: absolute; left: 18px; bottom: 6px; width: 20px; height: 10px; background: #555; box-shadow: inset 2px 2px 0 #777, inset -2px -2px 0 #333; }
+    .stick { position: absolute; left: 25px; bottom: 12px; width: 6px; height: 34px; background: linear-gradient(90deg, #8a5d32 0 50%, #6b4422 50%);
+      transform-origin: 50% 100%; transform: rotate(-35deg); transition: transform .15s steps(3); }
+    .stick::before { content: ""; position: absolute; left: -2px; top: -6px; width: 10px; height: 10px; background: #9c9c9c; box-shadow: inset 2px 2px 0 #cfcfcf, inset -2px -2px 0 #555; }
+    .mlever.on .stick { transform: rotate(35deg); }
+    .sign { margin-top: 8px; width: 100%; font-size: 14px; font-weight: 700; text-align: center; padding: 4px 2px; color: #3b2410;
+      background: #c79a5a; border: 3px solid #5a3a1c; box-shadow: inset 2px 2px 0 #e0bb7d; }
     .tile { flex: 1; min-width: 120px; text-align: left; border: 1px solid #2c3d3a; background: rgba(5,9,9,.6); padding: 12px; color: inherit; }
     .tile.on { border-color: #3FE0C5; box-shadow: 0 0 12px rgba(63,224,197,.25) inset; }
     .tile .n { font-family: Teko, sans-serif; font-size: 30px; line-height: 1; color: #ece6d6; }
