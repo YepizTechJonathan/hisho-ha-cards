@@ -275,3 +275,52 @@ export function houseLine(m: HomeModel): string {
 export function asksFirst(t: HomeThing): boolean {
   return ASK_FIRST.test(t.name);
 }
+
+/** One control of "Every control, by room" (Jonathan 2026-12-27: "all the controls need to be in my screen, I meant all
+ *  of them", the X32 mixer and Hisho's own toggles included). */
+export interface AnyControl {
+  entity_id: string;
+  name: string;
+  domain: string;
+  state: string;
+  out: boolean;
+  s: HassEntity;
+}
+export interface ControlDevice { name: string; controls: AnyControl[]; }
+export interface ControlRoom { room: string; floor: string; devices: ControlDevice[]; count: number; }
+
+const CONTROL_DOMAINS = new Set(["light", "switch", "fan", "cover", "climate", "lock", "media_player", "scene", "script",
+  "button", "input_button", "input_boolean", "input_select", "select", "number", "input_number", "vacuum", "valve",
+  "humidifier", "water_heater", "siren", "alarm_control_panel", "remote", "automation", "camera"]);
+
+/** Every control Home Assistant has, by room (by floor, "Around the house" for the ones in no room), then by device,
+ *  as HA's own Overview shows them: settings and diagnostics of a device (entity_category) and hidden ones left out. */
+export function everyControl(hass: HomeAssistant, opts: HomeOptions = {}): ControlRoom[] {
+  const hide = new Set(opts.hide ?? []);
+  const rooms = new Map<string, { floor: string; level: number; devices: Map<string, AnyControl[]> }>();
+  for (const [id, s] of Object.entries(hass.states)) {
+    const domain = id.split(".")[0];
+    if (!CONTROL_DOMAINS.has(domain) || hide.has(id)) continue;
+    const reg = hass.entities[id];
+    if (reg?.hidden || reg?.entity_category) continue;
+    const area = areaOf(hass, id);
+    const room = area ? hass.areas?.[area]?.name ?? "Around the house" : "Around the house";
+    const fl = floorOf(hass, area);
+    const dev = deviceOf(hass, id);
+    const devName = String(dev?.name_by_user ?? dev?.name ?? "Other");
+    if (!rooms.has(room)) rooms.set(room, { floor: fl.name, level: room === "Around the house" ? 100 : fl.level, devices: new Map() });
+    const r = rooms.get(room)!;
+    if (!r.devices.has(devName)) r.devices.set(devName, []);
+    let name = String(s.attributes.friendly_name ?? id);
+    if (name.startsWith(devName + " ") && name.length > devName.length + 1) name = name.slice(devName.length + 1);
+    // a button, scene or script is "unknown" until first pressed: that is not "not answering"
+    const out = s.state === "unavailable" || (s.state === "unknown" && !["button", "input_button", "scene", "script"].includes(domain));
+    r.devices.get(devName)!.push({ entity_id: id, name, domain, state: s.state, out, s });
+  }
+  return [...rooms.entries()]
+    .map(([room, r]) => ({ room, floor: r.floor, level: r.level,
+      devices: [...r.devices.entries()].map(([name, controls]) => ({ name, controls: controls.sort((a, b) => a.name.localeCompare(b.name)) }))
+        .sort((a, b) => a.name.localeCompare(b.name)) }))
+    .sort((a, b) => a.level - b.level || a.room.localeCompare(b.room))
+    .map(({ room, floor, devices }) => ({ room, floor, devices, count: devices.reduce((n, d) => n + d.controls.length, 0) }));
+}

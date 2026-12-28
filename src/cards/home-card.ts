@@ -4,7 +4,7 @@
 // anyone on the dashboard (it is the house, not Hisho's admin), and every press goes through Home Assistant.
 import { css, html, nothing, type CSSResultGroup, type PropertyValues, type TemplateResult } from "lit";
 import { HishoCard } from "../base";
-import { asksFirst, homeModel, houseLine, type HomeModel, type HomeThing } from "../home";
+import { asksFirst, everyControl, homeModel, houseLine, type AnyControl, type HomeModel, type HomeThing } from "../home";
 import { hub } from "../model";
 import { confirmDialog } from "../confirm";
 import { moreInfo, shutdown } from "../actions";
@@ -25,6 +25,7 @@ export class HishoHomeCard extends HishoCard {
   declare dayTick: number;
   declare tab: Tab;
   private watched = new Set<string>();
+  private opened = new Set<string>();   // "Show all" pressed on these devices (room|device)
   // "Your day" (Jonathan's tablet dashboard, Penpot page 02): to-do lists and calendar events, read from Home
   // Assistant every minute and whenever a list's count changes
   private lists: Record<string, any[]> = {};
@@ -112,6 +113,13 @@ export class HishoHomeCard extends HishoCard {
       text-shadow: 0 1px 3px #000; }
     .hint { margin-top: 8px; font-size: 0.8em; color: var(--hisho-text-2); }
     .empty { color: var(--hisho-text-2); padding: 8px 0; }
+    .rooms { columns: 3 320px; column-gap: 16px; margin-top: 18px; }
+    .rooms .room { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 16px; box-sizing: border-box; }
+    .room .floor { margin-top: 16px; }
+    .more { display: block; margin: 8px 0 2px; }
+    .pick { max-width: 150px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--hisho-line); background: #1A1816;
+      color: var(--hisho-text); font: inherit; font-size: 0.8em; }
+    .slide { width: 130px; accent-color: var(--hisho-accent); }
     .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
     .clock { text-align: right; flex: none; }
     .clock b { font-family: var(--hisho-serif); font-weight: 500; font-size: clamp(2.6em, 5vw, 3.6em); line-height: 1; }
@@ -206,6 +214,7 @@ export class HishoHomeCard extends HishoCard {
         <div>${sec("climate", this.climate(m))}${sec("doors", this.doors(m))}${sec("switches", this.switches(m))}</div>
         <div>${sec("media", this.media(m))}${sec("cameras", this.cameras(m))}${sec("computers", this.computers(m))}</div>
       </div>
+      ${this.config.every ? this.every() : nothing}
       ${this.day()}
     `);
   }
@@ -271,6 +280,69 @@ export class HishoHomeCard extends HishoCard {
       return html`<button class="g" @click=${() => moreInfo(this, h.entity)}><div class="k">${h.name}</div>
         <div class="v"><i class="dot ${tone}"></i>${s ? (OUT_STATES.has(s.state) ? "–" : s.state) + (h.unit ? " " + h.unit : "") : "–"}</div></button>`;
     })}</div>`;
+  }
+
+  /** Every control, by room (config `every: true`): each room a card, each device its controls, the first few shown and
+   *  "Show all" for the rest (the X32 mixer has over a thousand). Anything that could cut power or unlock asks first. */
+  private every() {
+    const rooms = everyControl(this.hass, { hide: this.config.hide });
+    for (const r of rooms) for (const d of r.devices) for (const c of d.controls) this.watched.add(c.entity_id);
+    const FIRST = this.config.every_first ?? 6;
+    return html`<div class="day"><h2>Every control, by room</h2>
+      <p>Everything Home Assistant can do in each room${rooms.length ? html` · ${rooms.reduce((n, r) => n + r.count, 0)} controls` : nothing}</p>
+      <div class="rooms">${rooms.map((r) => html`<div class="panel room">
+        <div class="eyebrow" style="margin-top:0"><span>${r.room}${r.floor ? html` · ${r.floor}` : nothing}</span><span class="sub">${r.count}</span></div>
+        ${r.devices.map((d) => {
+          const key = `${r.room}|${d.name}`;
+          const all = this.opened.has(key);
+          const shown = all ? d.controls : d.controls.slice(0, FIRST);
+          return html`<div class="floor">${d.name}</div>
+            ${shown.map((c) => this.control(c))}
+            ${d.controls.length > FIRST ? html`<button class="link more" @click=${() => {
+              if (all) this.opened.delete(key); else this.opened.add(key);
+              this.requestUpdate();
+            }}>${all ? "Show fewer" : `Show all ${d.controls.length} ›`}</button>` : nothing}`;
+        })}
+      </div>`)}</div></div>`;
+  }
+
+  /** One control, in the shape its kind needs. */
+  private control(c: AnyControl) {
+    const id = c.entity_id, a = c.s.attributes, d = c.domain;
+    const risky = /power|reset|restart|shut ?down|force|reboot|off\b|ac ports|ecoflow|outlet|unlock/i.test(c.name);
+    const ask = (text: string, go: () => unknown) => (risky ? this.ask(text, go) : go());
+ const sub = c.out ? "not answering" : (d === "button" || d === "input_button" || d === "script" || d === "scene") ? "" : d === "number" || d === "input_number"
+      ? `${c.state}${a.unit_of_measurement ? " " + a.unit_of_measurement : ""}` : cap(c.state);
+    let ctl: TemplateResult | typeof nothing = nothing;
+    if (["switch", "input_boolean", "light", "fan", "automation", "siren", "remote", "humidifier"].includes(d)) {
+      const on = c.state === "on";
+      ctl = html`<button class="sw ${on ? "on" : ""}" ?disabled=${c.out} aria-label="${c.name} ${on ? "off" : "on"}"
+        @click=${() => ask(`Turn ${on ? "off" : "on"} ${c.name}?`, () => this.call(d === "automation" ? "automation" : d, "toggle", id))}></button>`;
+    } else if (d === "button" || d === "input_button") {
+      ctl = html`<button class="pill" ?disabled=${c.out} @click=${() => ask(`Press ${c.name}?`, () => this.call(d, "press", id))}>Press</button>`;
+    } else if (d === "script" || d === "scene") {
+      ctl = html`<button class="pill" @click=${() => ask(`Run ${c.name}?`, () => this.call(d, "turn_on", id))}>${d === "scene" ? "Set" : "Run"}</button>`;
+    } else if (d === "select" || d === "input_select") {
+      ctl = html`<select class="pick" ?disabled=${c.out} @change=${(e: Event) => this.call(d, "select_option", id, { option: (e.target as HTMLSelectElement).value })}>
+        ${(a.options ?? []).map((o: string) => html`<option ?selected=${o === c.state} .value=${o}>${o}</option>`)}</select>`;
+    } else if (d === "number" || d === "input_number") {
+      ctl = html`<input class="slide" type="range" ?disabled=${c.out} min=${a.min ?? 0} max=${a.max ?? 100} step=${a.step ?? 1}
+        .value=${String(c.state)} @change=${(e: Event) => this.call(d, "set_value", id, { value: Number((e.target as HTMLInputElement).value) })}>`;
+    } else if (d === "cover") {
+      ctl = html`<button class="pill" @click=${() => this.call("cover", "open_cover", id)}>Open</button>
+        <button class="pill" @click=${() => this.call("cover", "close_cover", id)}>Close</button>`;
+    } else if (d === "lock") {
+      ctl = c.state === "locked" ? html`<button class="pill" @click=${() => this.ask(`Unlock ${c.name}?`, () => this.call("lock", "unlock", id))}>Unlock</button>`
+        : html`<button class="pill" @click=${() => this.call("lock", "lock", id)}>Lock</button>`;
+    } else if (d === "media_player") {
+      ctl = html`<button class="pill" @click=${() => this.call("media_player", "toggle", id)}>Power</button>`;
+    } else if (d === "vacuum") {
+      ctl = html`<button class="pill" @click=${() => this.call("vacuum", "start", id)}>Start</button>
+        <button class="pill" @click=${() => this.call("vacuum", "return_to_base", id)}>Dock</button>`;
+    }
+    // the rest (thermostat, alarm with its code, camera, valve, water heater) open HA's own control
+    if (ctl === nothing) ctl = html`<button class="pill" @click=${() => moreInfo(this, id)}>Open</button>`;
+    return html`<div class="row ${c.out ? "out" : ""}"><div class="n" @click=${() => moreInfo(this, id)}><b>${c.name}</b><span>${sub}</span></div>${ctl}</div>`;
   }
 
   /** Your day: what needs you, today's list, the calendar and money, in the same look as the house. */

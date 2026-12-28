@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import "../src/index";
-import { homeModel, houseLine } from "../src/home";
+import { everyControl, homeModel, houseLine } from "../src/home";
 
 type Row = [string, string, Record<string, any>?, { device?: string; area?: string; category?: string; hidden?: boolean; platform?: string }?];
 
@@ -247,5 +247,35 @@ describe("every light, the other switches and the computers (Jonathan 2026-12-17
     expect(hass.callService).not.toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.mainpc_power_button" });
     expect(btn(root, "Reset")).toBeTruthy();
     expect(btn(root, "Force off")).toBeTruthy();
+  });
+});
+
+describe("every control, by room (Jonathan 2026-12-27: all of them, the mixer and Hisho's toggles too)", () => {
+  it("lists every control by room and device, leaves settings and hidden ones out, and pages long devices", async () => {
+    const h = house();
+    h.devices.x32 = { id: "x32", name: "Mixer - X32", area_id: "garage" };
+    for (let n = 1; n <= 9; n++) {
+      h.states[`switch.x32_ch${n}`] = { entity_id: `switch.x32_ch${n}`, state: "on", attributes: { friendly_name: `Mixer - X32 Ch ${n} On` } };
+      h.entities[`switch.x32_ch${n}`] = { entity_id: `switch.x32_ch${n}`, device_id: "x32", platform: "ha_behringer_mixer" };
+    }
+    h.states["number.x32_fader"] = { entity_id: "number.x32_fader", state: "0.75", attributes: { friendly_name: "Mixer - X32 Main Fader", min: 0, max: 1, step: 0.01 } };
+    h.entities["number.x32_fader"] = { entity_id: "number.x32_fader", device_id: "x32" };
+    h.states["switch.hidden_setting"] = { entity_id: "switch.hidden_setting", state: "off", attributes: {} };
+    h.entities["switch.hidden_setting"] = { entity_id: "switch.hidden_setting", entity_category: "config", area_id: "garage" };
+    const rooms = everyControl(h);
+    const garage = rooms.find((r) => r.room === "Garage")!;
+    const mixer = garage.devices.find((d) => d.name === "Mixer - X32")!;
+    expect(mixer.controls.length).toBe(10);
+    expect(mixer.controls[0].name).toBe("Ch 1 On");               // the device's name is not repeated
+    expect(rooms.flatMap((r) => r.devices.flatMap((d) => d.controls.map((c) => c.entity_id)))).not.toContain("switch.hidden_setting");
+    expect(rooms[rooms.length - 1].room).toBe("Around the house");
+    const { root, el, hass } = await mount({ every: true }, h);
+    expect(root.textContent).toContain("Every control, by room");
+    btn(root, "Show all 10 ›").click();
+    await el.updateComplete;
+    expect(root.textContent).toContain("Ch 9 On");
+    const slide = root.querySelector("input.slide") as HTMLInputElement;
+    slide.value = "0.5"; slide.dispatchEvent(new Event("change"));
+    expect(hass.callService).toHaveBeenCalledWith("number", "set_value", { value: 0.5 }, { entity_id: "number.x32_fader" });
   });
 });
