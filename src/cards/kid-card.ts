@@ -164,9 +164,9 @@ export class HishoKidCard extends LitElement {
       ${this.config.house?.length ? html`<div class="panel wide"><i class="rivet"></i><div class="t">BASE LIGHTS <b>${this.config.house.filter((r) => this.st(r.entity)?.state === "on").length} ON</b></div>
         <div class="flicks">${this.config.house.map((r) => {
           const s = this.st(r.entity), lab = this.label(r.entity, s);
-          // a wall toggle on a riveted plate: the lever flicks up for on, the lamp glows
+          // a black bat-handle toggle with a chrome knurled ring (Jonathan's picture 2026-12-28): the lever flicks over, the lamp glows
           return html`<button class="flick ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} aria-label=${r.name ?? r.entity} @click=${() => this.toggle(r.entity)}>
-            <span class="lamp"></span><span class="plate"><i></i><i></i><i></i><i></i><span class="slot"><span class="lever"></span></span></span>
+            <span class="lamp"></span><span class="tog"><span class="lever"></span><span class="collar"></span><span class="ring"></span><span class="body"><i></i><i></i></span><span class="legs"><i></i><i></i></span></span>
             <span class="tag">${(r.name ?? s?.attributes.friendly_name ?? r.entity).toUpperCase()}</span><span class="st">${lab.toUpperCase()}</span></button>`;
         })}</div></div>` : nothing}</div>`;
   }
@@ -208,9 +208,9 @@ export class HishoKidCard extends LitElement {
       ${this.config.house?.length ? html`<div class="stone wide"><div class="bar">HOUSE LIGHTS</div>
         <div class="levers">${this.config.house.map((r) => {
           const s = this.st(r.entity), lab = this.label(r.entity, s);
-          // a redstone lamp over a lever on cobblestone: pull the lever, the lamp lights
+          // a redstone lamp over an oak button (Jonathan's picture 2026-12-28): press the button, it sinks in, the lamp lights
           return html`<button class="mlever ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} aria-label=${r.name ?? r.entity} @click=${() => this.toggle(r.entity)}>
-            <span class="rlamp"></span><span class="cobble"><span class="stick"></span></span>
+            <span class="rlamp"></span><span class="wall"><span class="oak"><span class="top"></span><span class="side"></span><span class="face"></span></span></span>
             <span class="sign">${r.name ?? s?.attributes.friendly_name ?? r.entity}</span></button>`;
         })}</div></div>` : nothing}</div>`;
   }
@@ -248,36 +248,48 @@ export class HishoKidCard extends LitElement {
     .flick:disabled { opacity: .4; cursor: default; }
     .flick .lamp { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #5a3a22, #1e140c); border: 2px solid #3a3a36; }
     .flick.on .lamp { background: radial-gradient(circle at 35% 35%, #ffe3b0, #E88A3A 60%, #a3521b); box-shadow: 0 0 14px 3px rgba(232,138,58,.7); }
-    .flick .plate { position: relative; width: 56px; height: 84px; border-radius: 4px; border: 1px solid #0c1112;
-      background: linear-gradient(135deg, #5c6663, #3a4341 45%, #2a3130); box-shadow: inset 1px 1px 0 rgba(255,255,255,.18), 0 3px 6px rgba(0,0,0,.6); }
-    .flick .plate i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9aa3a0, #2a2f2e); }
-    .flick .plate i:nth-child(1) { left: 5px; top: 5px; } .flick .plate i:nth-child(2) { right: 5px; top: 5px; }
-    .flick .plate i:nth-child(3) { left: 5px; bottom: 5px; } .flick .plate i:nth-child(4) { right: 5px; bottom: 5px; }
-    .flick .slot { position: absolute; left: 50%; top: 50%; width: 14px; height: 40px; transform: translate(-50%, -50%); border-radius: 7px;
-      background: #070a0a; box-shadow: inset 0 2px 4px #000; }
-    .flick .lever { position: absolute; left: 1px; width: 12px; height: 26px; border-radius: 6px; top: 13px; transition: top .15s ease, background .15s;
-      background: linear-gradient(90deg, #8d9592, #e4e9e6 45%, #7b8380); box-shadow: 0 4px 3px rgba(0,0,0,.7); }
-    .flick.on .lever { top: 1px; box-shadow: 0 -4px 3px rgba(0,0,0,.7); }
+    .tog { position: relative; width: 72px; height: 104px; }
+    .tog .lever { position: absolute; left: 29px; top: 4px; width: 14px; height: 48px; transform-origin: 50% 100%; transform: rotate(-22deg);
+      transition: transform .12s cubic-bezier(.5,1.8,.5,1); clip-path: polygon(8% 0, 92% 0, 78% 100%, 22% 100%); border-radius: 3px 3px 0 0;
+      background: linear-gradient(90deg, #050505, #3a3a3a 35%, #0d0d0d 60%, #000); }
+    .flick.on .tog .lever { transform: rotate(22deg); }
+    .tog .collar { position: absolute; left: 22px; top: 44px; width: 28px; height: 16px; border-radius: 3px;
+      background: repeating-linear-gradient(0deg, #111 0 2px, #2b2b2b 2px 4px); box-shadow: inset 2px 0 0 #333, inset -2px 0 0 #000; }
+    .tog .ring { position: absolute; left: 13px; top: 56px; width: 46px; height: 14px; border-radius: 50%;
+      background: repeating-linear-gradient(90deg, #f4f4f4 0 2px, #9a9a9a 2px 4px); box-shadow: 0 2px 0 #5c5c5c, inset 0 -3px 4px rgba(0,0,0,.35); }
+    .tog .body { position: absolute; left: 6px; top: 64px; width: 60px; height: 30px; border-radius: 3px;
+      background: linear-gradient(180deg, #1c1c1c, #070707); box-shadow: inset 0 2px 0 #2e2e2e, 0 3px 6px rgba(0,0,0,.7); }
+    .tog .body i { position: absolute; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: #000; box-shadow: inset 0 1px 0 #333; }
+    .tog .body i:first-child { left: 14px; } .tog .body i:last-child { right: 14px; }
+    .tog .legs i { position: absolute; top: 94px; width: 10px; height: 10px; background: linear-gradient(90deg, #8f8f8f, #e2e2e2, #8f8f8f); }
+    .tog .legs i:first-child { left: 22px; } .tog .legs i:last-child { left: 40px; }
     .flick .tag { font-family: Teko, sans-serif; font-size: 20px; line-height: 1; color: #ece6d6; letter-spacing: 1px; text-align: center;
       background: #12191a; border: 1px solid #2c3d3a; padding: 3px 8px 1px; min-height: 18px; }
     .flick .st { font-size: 11px; letter-spacing: 3px; color: #7f8f8c; } .flick.on .st { color: #E88A3A; }
-    /* Benji: redstone lamp over a lever */
+    /* Benji: redstone lamp over an oak button */
     .levers { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; padding: 14px; }
-    .mlever { display: flex; flex-direction: column; align-items: center; gap: 0; border: none; background: none; padding: 0; color: #2b2b2b; }
+    .mlever { display: flex; flex-direction: column; align-items: center; gap: 0; border: none; background: none; padding: 0; color: #2b2b2b;
+      -webkit-tap-highlight-color: transparent; }
     .mlever:disabled { opacity: .4; cursor: default; }
-    .rlamp { width: 56px; height: 56px; border: 3px solid #1f1f1f; image-rendering: pixelated;
+    .rlamp { width: 56px; height: 56px; border: 3px solid #1f1f1f;
       background: repeating-linear-gradient(0deg, transparent 0 13px, rgba(0,0,0,.35) 13px 14px), repeating-linear-gradient(90deg, transparent 0 13px, rgba(0,0,0,.35) 13px 14px),
         radial-gradient(circle at 50% 50%, #7a3a1a 0 30%, #4a2412 31% 100%); box-shadow: inset 4px 4px 0 #6b3a20, inset -4px -4px 0 #2a140a; }
     .mlever.on .rlamp { background: repeating-linear-gradient(0deg, transparent 0 13px, rgba(120,60,0,.45) 13px 14px), repeating-linear-gradient(90deg, transparent 0 13px, rgba(120,60,0,.45) 13px 14px),
         radial-gradient(circle at 50% 50%, #fff4b0 0 30%, #ffc23a 31% 100%); box-shadow: inset 4px 4px 0 #fff0a0, inset -4px -4px 0 #c97a12, 0 0 22px 6px rgba(255,200,60,.75); }
-    .cobble { position: relative; width: 56px; height: 56px; border: 3px solid #1f1f1f; border-top: none;
+    .wall { position: relative; width: 56px; height: 56px; border: 3px solid #1f1f1f; border-top: none;
       background: conic-gradient(from 90deg at 50% 50%, #8a8a8a 0 25%, #6e6e6e 0 50%, #7c7c7c 0 75%, #5f5f5f 0) 0 0 / 14px 14px, #7a7a7a;
       box-shadow: inset 3px 3px 0 rgba(255,255,255,.2), inset -3px -3px 0 rgba(0,0,0,.3); }
-    .cobble::after { content: ""; position: absolute; left: 18px; bottom: 6px; width: 20px; height: 10px; background: #555; box-shadow: inset 2px 2px 0 #777, inset -2px -2px 0 #333; }
-    .stick { position: absolute; left: 25px; bottom: 12px; width: 6px; height: 34px; background: linear-gradient(90deg, #8a5d32 0 50%, #6b4422 50%);
-      transform-origin: 50% 100%; transform: rotate(-35deg); transition: transform .15s steps(3); }
-    .stick::before { content: ""; position: absolute; left: -2px; top: -6px; width: 10px; height: 10px; background: #9c9c9c; box-shadow: inset 2px 2px 0 #cfcfcf, inset -2px -2px 0 #555; }
-    .mlever.on .stick { transform: rotate(35deg); }
+    /* the oak button: a face with a top and a side, so it stands out of the wall; pressing pushes it in */
+    .oak { position: absolute; left: 8px; top: 20px; width: 34px; height: 22px; --d: 9px; transition: transform .08s; }
+    .oak .face { position: absolute; inset: 0; transform: translate(0, 0);
+      background: linear-gradient(180deg, #c19a5b 0 30%, #a9824a 30% 45%, #8a6534 45% 62%, #b48d52 62% 100%);
+      box-shadow: inset 2px 0 0 #d2ad6c, inset 0 -2px 0 #7a5a2e; }
+    .oak .top { position: absolute; left: 0; top: calc(-1 * var(--d)); width: 100%; height: var(--d); transform-origin: 0 100%; transform: skewX(-45deg);
+      background: linear-gradient(90deg, #d9b97c, #c9a465); }
+    .oak .side { position: absolute; left: 100%; top: 0; width: var(--d); height: 100%; transform-origin: 0 0; transform: skewY(-45deg);
+      background: linear-gradient(180deg, #7d5b2c, #5e4320); }
+    .oak .top, .oak .side { transition: width .08s, height .08s, top .08s; }
+    .mlever:not(:disabled):active .oak { --d: 2px; transform: translate(-3px, 3px); }
     .sign { margin-top: 8px; width: 100%; font-size: 14px; font-weight: 700; text-align: center; padding: 4px 2px; color: #3b2410;
       background: #c79a5a; border: 3px solid #5a3a1c; box-shadow: inset 2px 2px 0 #e0bb7d; }
     .tile { flex: 1; min-width: 120px; text-align: left; border: 1px solid #2c3d3a; background: rgba(5,9,9,.6); padding: 12px; color: inherit; }
