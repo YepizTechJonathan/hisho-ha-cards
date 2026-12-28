@@ -188,9 +188,11 @@ export class HishoHomeCard extends HishoCard {
     const { date, time } = localParts(this.hass);
     const wx = c.weather ? this.hass.states[c.weather] : undefined;
     const tab = this.tab;
+    // a section left out of this person's page (Amy's: no computers, Jonathan 2026-12-27)
+    const out: string[] = this.config.exclude ?? [];
     const sec = (id: Tab, inner: TemplateResult | typeof nothing) =>
-      inner === nothing ? nothing : html`<section class=${tab === id ? "shown" : ""}>${inner}</section>`;
-    const tabs = TABS.filter(([id]) => this.has(m, id));
+      inner === nothing || out.includes(id) ? nothing : html`<section class=${tab === id ? "shown" : ""}>${inner}</section>`;
+    const tabs = TABS.filter(([id]) => this.has(m, id) && !(this.config.exclude ?? []).includes(id));
     return this.frame(html`
       <div class="top">
         ${this.config.greeting === false ? html`<span></span>` : html`<div class="hello">
@@ -366,7 +368,7 @@ export class HishoHomeCard extends HishoCard {
     };
     const money = c.money ? this.hass.states[c.money] : undefined;
     const showMoney = money && money.state !== "off" && money.attributes.on_tablet !== false;
-    return html`<div class="day"><h2>Your day</h2><p>From Hisho: what needs you, your list, your calendar and money</p>
+    return html`<div class="day"><h2>${c.day_title ?? "Your day"}</h2><p>${c.day_note ?? "From Hisho: what needs you, your list, your calendar and money"}</p>
       <div class="cols">
         <div>${list(c.needs_you, "Needs you")}</div>
         <div>${list(c.today, "Today")}</div>

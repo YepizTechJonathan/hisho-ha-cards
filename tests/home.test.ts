@@ -279,3 +279,16 @@ describe("every control, by room (Jonathan 2026-12-27: all of them, the mixer an
     expect(hass.callService).toHaveBeenCalledWith("number", "set_value", { value: 0.5 }, { entity_id: "number.x32_fader" });
   });
 });
+
+describe("a person's own page (Amy: the house, no computers)", () => {
+  it("leaves out the sections in exclude, and their tabs", async () => {
+    const h = house();
+    h.devices.pc = { id: "pc", name: "Hashira Kocho Main" };
+    h.states["sensor.main_state"] = { entity_id: "sensor.main_state", state: "off", attributes: { machine: "m", power: [] } };
+    h.entities["sensor.main_state"] = { entity_id: "sensor.main_state", platform: "hisho", device_id: "pc", translation_key: "machine_state" };
+    const { root } = await mount({ exclude: ["computers"] }, h);
+    expect(root.textContent).not.toContain("Main PC");
+    expect([...root.querySelectorAll(".tabs button")].map((b) => b.textContent?.trim())).not.toContain("Computers");
+    expect(root.textContent).toContain("Stairs light");
+  });
+});
