@@ -326,3 +326,14 @@ describe("hisho-kid-card (Oli survivor, Benji blocks)", () => {
     expect(head.querySelector(".stone")).toBeNull();
   });
 });
+
+describe("Christmas plugs (Jonathan 2026-12-28)", () => {
+  it("counts a Christmas plug as a light", () => {
+    const h = house();
+    h.states["switch.christmas_tree"] = { entity_id: "switch.christmas_tree", state: "on", attributes: { friendly_name: "Christmas_Tree" } };
+    h.entities["switch.christmas_tree"] = { entity_id: "switch.christmas_tree", platform: "mqtt", area_id: "entrance" };
+    const m = homeModel(h);
+    expect(m.lights.map((l) => l.entity_id)).toContain("switch.christmas_tree");
+    expect(m.switches.map((t) => t.entity_id)).not.toContain("switch.christmas_tree");
+  });
+});
