@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import "../src/index";
 import { everyControl, homeModel, houseLine } from "../src/home";
+import { sha256 } from "../src/pin";
 
 type Row = [string, string, Record<string, any>?, { device?: string; area?: string; category?: string; hidden?: boolean; platform?: string }?];
 
@@ -290,5 +291,38 @@ describe("a person's own page (Amy: the house, no computers)", () => {
     expect(root.textContent).not.toContain("Main PC");
     expect([...root.querySelectorAll(".tabs button")].map((b) => b.textContent?.trim())).not.toContain("Computers");
     expect(root.textContent).toContain("Stairs light");
+  });
+});
+
+describe("PIN lock and Christmas plugs (Jonathan 2026-12-28)", () => {
+  it("counts a Christmas plug as a light", () => {
+    const h = house();
+    h.states["switch.christmas_tree"] = { entity_id: "switch.christmas_tree", state: "on", attributes: { friendly_name: "Christmas_Tree" } };
+    h.entities["switch.christmas_tree"] = { entity_id: "switch.christmas_tree", platform: "mqtt", area_id: "entrance" };
+    const m = homeModel(h);
+    expect(m.lights.map((l) => l.entity_id)).toContain("switch.christmas_tree");
+    expect(m.switches.map((t) => t.entity_id)).not.toContain("switch.christmas_tree");
+  });
+
+  it("asks for the PIN before unlocking, and only a right PIN unlocks", async () => {
+    const salt = "abc";
+    const { root, hass } = await mount({ pin: { salt, hash: sha256(`${salt}:1234`) } });
+    const pad = async (digits: string) => {
+      await new Promise((r) => setTimeout(r, 0));
+      const d = root.querySelector("hisho-pin") as any;
+      await d.updateComplete;
+      for (const k of digits) [...d.shadowRoot.querySelectorAll("button")].find((b: any) => b.textContent === k)!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    btn(root, "Unlock").click();
+    await pad("9999");
+    expect(hass.callService).not.toHaveBeenCalledWith("lock", "unlock", expect.anything(), expect.anything());
+    btn(root, "Unlock").click();
+    await pad("1234");
+    expect(hass.callService).toHaveBeenCalledWith("lock", "unlock", {}, { entity_id: "lock.entrance_front_door" });
+  });
+
+  it("hashes like everyone else's SHA-256", () => {
+    expect(sha256("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });

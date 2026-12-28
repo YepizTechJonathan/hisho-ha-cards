@@ -68,6 +68,8 @@ const MODEL = /webos|oled|shield|google mini|^\[/i;
 // Counter... were missed because their names don't say "light")
 const NOT_A_LIGHT_RELAY = /vent|fan|power|plug|outlet|pump|heater|unused/i;   // Side Door is a light (Jonathan 12-17)
 const RELAYS = new Set(["shelly"]);
+// Christmas plugs are lights over Christmas (Jonathan 2026-12-28), until a plug is moved and renamed
+const XMAS = /christmas|xmas/i;
 // switches from these are house things; anything else (the X32 mixer's 576, Hisho's maintenance, network gear) is not
 const SWITCH_PLATFORMS = new Set(["shelly", "mqtt", "unfoldedcircle", "ef_ble", "tplink", "tuya", "zha", "matter",
   "sonoff", "kasa", "tasmota", "wemo", "smartthings", "switchbot", "meross", "input_boolean"]);
@@ -112,7 +114,7 @@ export function niceName(hass: HomeAssistant, id: string, room: string): string 
       n = n.slice(room.length).trim();
     }
   }
-  if ((id.startsWith("light.") || id.startsWith("switch.")) && !/light|lamp/i.test(n) && !GARAGE.test(n) && !NOT_A_LIGHT.test(n)) n += " light";   // "Laundry Room light"
+  if ((id.startsWith("light.") || id.startsWith("switch.")) && !/light|lamp/i.test(n) && !GARAGE.test(n) && !NOT_A_LIGHT.test(n) && !XMAS.test(n)) n += " light";   // "Laundry Room light"
   return n[0] ? n[0].toUpperCase() + n.slice(1) : n;
 }
 
@@ -148,7 +150,7 @@ export function homeModel(hass: HomeAssistant, opts: HomeOptions = {}): HomeMode
 
   const lights = [
     ...domain("light").filter((id) => show.has(id) || !NOT_A_LIGHT.test(nameish(id))),
-    ...domain("switch").filter((id) => show.has(id) || ((LIGHT_SWITCH.test(nameish(id)) || isRelayLight(id))
+    ...domain("switch").filter((id) => show.has(id) || ((LIGHT_SWITCH.test(nameish(id)) || isRelayLight(id) || XMAS.test(nameish(id)))
       && !SWITCH_SETTING.test(String(hass.states[id].attributes.friendly_name ?? id)) && !GARAGE.test(nameish(id)))),
   ].map((id) => make(id, isOn));
   // a light that has never answered (no area, unavailable) is a leftover, not a light he uses

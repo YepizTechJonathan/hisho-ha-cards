@@ -7,6 +7,7 @@ import { HishoCard } from "../base";
 import { asksFirst, everyControl, homeModel, houseLine, type AnyControl, type HomeModel, type HomeThing } from "../home";
 import { hub } from "../model";
 import { confirmDialog } from "../confirm";
+import { choosePin, pinGate, type PinConfig } from "../pin";
 import { moreInfo, shutdown } from "../actions";
 import { cardStyles } from "../styles";
 import { greeting, localParts } from "../ui";
@@ -113,6 +114,7 @@ export class HishoHomeCard extends HishoCard {
       text-shadow: 0 1px 3px #000; }
     .hint { margin-top: 8px; font-size: 0.8em; color: var(--hisho-text-2); }
     .empty { color: var(--hisho-text-2); padding: 8px 0; }
+    .pinline { margin-top: 28px; text-align: right; font-size: 0.85em; }
     .rooms { columns: 3 320px; column-gap: 16px; margin-top: 18px; }
     .rooms .room { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 16px; box-sizing: border-box; }
     .room .floor { margin-top: 16px; }
@@ -170,9 +172,47 @@ export class HishoHomeCard extends HishoCard {
     return this.hass.callService(domain, service, data, { entity_id });
   }
 
+  /** A risky press: the PIN when this page has one (a wall tablet that just saw the person skips it, asking once), else a
+   *  plain "are you sure" (Jonathan 2026-12-28). */
   private async ask(text: string, go: () => unknown) {
-    if (await confirmDialog(this, text)) await go();
+    const pin: PinConfig | undefined = this.config.pin;
+    let ok: boolean;
+    if (pin?.hash) {
+      const seen = pin.face_name && Date.now() - this.faceAt < (pin.face_secs ?? 30) * 1000;
+      ok = seen ? await confirmDialog(this, `${text} Face unlock saw ${pin.face_name}, so no PIN.`)
+        : await pinGate(this, text.replace(/\?$/, ""), pin);
+    } else {
+      ok = await confirmDialog(this, text);
+    }
+    if (ok) await go();
   }
+
+  /** The time a wall tablet last recognised this page's person (pin.face sensors showing pin.face_name). */
+  private faceAt = 0;
+  protected updated(changed: PropertyValues) {
+    super.updated?.(changed);
+    const pin: PinConfig | undefined = this.config?.pin;
+    if (pin?.face_name && (pin.face ?? []).some((id) => this.hass?.states[id]?.state === pin.face_name)) this.faceAt = Date.now();
+  }
+
+  /** Admins set or change the page's PIN; it is saved (salted hash only) into this dashboard's own config. */
+  private async setPin() {
+    const got = await choosePin(this);
+    if (!got) { await confirmDialog(this, "The two PINs didn't match, or it was cancelled. Nothing changed."); return; }
+    const path = window.location.pathname.split("/")[1];
+    const cfg: any = await this.hass.callWS({ type: "lovelace/config", url_path: path });
+    const walk = (o: any): void => {
+      if (Array.isArray(o)) o.forEach(walk);
+      else if (o && typeof o === "object") {
+        if (o.type === "custom:hisho-home-card") o.pin = { ...(o.pin ?? {}), ...got };
+        Object.values(o).forEach(walk);
+      }
+    };
+    walk(cfg);
+    await this.hass.callWS({ type: "lovelace/config/save", url_path: path, config: cfg });
+    await confirmDialog(this, "PIN saved for this page.");
+  }
+
 
   protected body() {
     const m = homeModel(this.hass, { hide: this.config.hide, show: this.config.show, names: this.config.names,
@@ -180,7 +220,7 @@ export class HishoHomeCard extends HishoCard {
     this.watched = new Set([m.lights, m.shades, m.climate, m.locks, m.garage, m.media, m.cameras, m.scenes, m.switches,
       m.computers].flat().map((t) => t.entity_id));
     const c = this.config;
-    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, c.main_pc?.state,
+    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, c.main_pc?.state, ...(c.pin?.face ?? []),
       ...(c.hisho ?? []).map((h: any) => h.entity)]) {
       if (id) this.watched.add(id);
     }
@@ -218,6 +258,8 @@ export class HishoHomeCard extends HishoCard {
       </div>
       ${this.config.every ? this.every() : nothing}
       ${this.day()}
+      ${this.hass.user?.is_admin ? html`<div class="pinline"><button class="link" @click=${() => this.setPin()}>
+        ${this.config.pin?.hash ? "Change this page's PIN" : "Set a PIN for this page"}</button></div>` : nothing}
     `);
   }
 
@@ -459,7 +501,7 @@ export class HishoHomeCard extends HishoCard {
         group = c.pc;
         const wake = !c.on && c.wake ? html`<button class="pill" @click=${() => this.call("button", "press", c.wake!)}>Power on</button>` : nothing;
         const off = c.on && c.shutdown && admin && c.machine
-          ? html`<button class="pill" @click=${() => shutdown(this, this.hass, c.machine, c.name)}>Shut down</button>` : nothing;
+          ? html`<button class="pill" @click=${() => this.ask(`Shut down ${c.name}?`, () => shutdown(this, this.hass, c.machine, c.name))}>Shut down</button>` : nothing;
         return html`${head}<div class="row ${c.state === "unavailable" ? "out" : ""}">
           <i class="dot ${c.on ? "ok" : ""}"></i>
           <div class="n"><b>${c.name}</b><span>${[c.room, c.state === "up" ? "On" : cap(c.state)].filter(Boolean).join(" · ")}</span></div>
