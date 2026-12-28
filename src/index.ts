@@ -15,6 +15,7 @@ import { HishoCalendarCard } from "./cards/calendar-card";
 import { HishoAddonCard } from "./cards/addon-card";
 import { HishoUsageCard } from "./cards/usage-card";
 import { HishoHomeCard } from "./cards/home-card";
+import { HishoKidCard } from "./cards/kid-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
@@ -23,6 +24,8 @@ export const VERSION = "0.22.0";
 registerIcons();
 
 const CARDS: [string, CustomElementConstructor, string, string][] = [
+  ["hisho-kid-card", HishoKidCard, "Hisho kid page",
+    "A boy's own page in a game look (style: survivor or blocks): greeting and clock, his room, his PC's time and power, phone and weather."],
   ["hisho-home-card", HishoHomeCard, "Hisho home",
     "The house's controls on one page: at a glance, scenes, lights, shades, climate, doors, media and cameras (tabs on a phone). For everyone, not only admins."],
   ["hisho-control-center-card", HishoControlCenterCard, "Hisho control center",

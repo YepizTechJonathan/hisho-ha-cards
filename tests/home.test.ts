@@ -292,3 +292,37 @@ describe("a person's own page (Amy: the house, no computers)", () => {
     expect(root.textContent).toContain("Stairs light");
   });
 });
+
+describe("hisho-kid-card (Oli survivor, Benji blocks)", () => {
+  const kid = (style: string) => {
+    const h = house();
+    const s = (id: string, state: string, attrs: any = {}) => { h.states[id] = { entity_id: id, state, attributes: attrs }; };
+    s("light.olisroom_2", "off", { friendly_name: "OlisRoom" });
+    s("binary_sensor.pc_on", "on"); s("sensor.played", "80"); s("sensor.left", "40"); s("sensor.phone", "15");
+    s("weather.home", "clear-night", { temperature: 47 });
+    h.callService = vi.fn().mockResolvedValue({ response: { "weather.home": { forecast: [{ datetime: "2026-12-28T12:00:00", temperature: 77 }] } } });
+    return { h, cfg: { type: "custom:hisho-kid-card", style, name: "Oli", room: [{ entity: "light.olisroom_2", name: "Light" }],
+      pc: { state: "binary_sensor.pc_on", played: "sensor.played", left: "sensor.left", power: "button.pc_power" }, phone: "sensor.phone", weather: "weather.home" } };
+  };
+  const mountKid = async (cfg: any, h: any) => {
+    const el = document.createElement("hisho-kid-card") as any; el.setConfig(cfg); el.hass = h; document.body.appendChild(el);
+    await el.updateComplete; await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; return el.shadowRoot as ShadowRoot;
+  };
+  it("survivor: greeting, the rig's time as HH:MM, a low phone warning, and the light toggles", async () => {
+    const { h, cfg } = kid("survivor");
+    const root = await mountKid(cfg, h);
+    expect(root.textContent).toContain("WELCOME BACK, OLI");
+    expect(root.textContent).toContain("01:20");
+    expect(root.textContent).toContain("CHARGE BEFORE YOU HEAD OUT");
+    (root.querySelector("button.tile") as HTMLButtonElement).click();
+    expect(h.callService).toHaveBeenCalledWith("light", "toggle", {}, { entity_id: "light.olisroom_2" });
+  });
+  it("blocks: hearts for the time left and the header alone with part: header", async () => {
+    const { h, cfg } = kid("blocks");
+    const root = await mountKid(cfg, h);
+    expect(root.querySelectorAll(".heart:not(.off)").length).toBe(3);   // 40 of 120 min left
+    const head = await mountKid({ ...cfg, part: "header" }, h);
+    expect(head.textContent).toContain("HI OLI!");
+    expect(head.querySelector(".stone")).toBeNull();
+  });
+});

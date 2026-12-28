@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&family=Teko:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>body{margin:0;width:1280px}#page{padding:26px 36px;display:flex;flex-direction:column;gap:16px}
+.house{height:320px;background:url(house.png) center 42%/140% #050909}
+.survivor-bg{background:url(oli-bg.svg) center bottom/cover fixed #0b1416}.blocks-bg{background:url(benji-bg.svg) center bottom/cover fixed #5FA8E8}
+.survivor-bg .house{border:1px solid #2c3d3a}.blocks-bg .house{border:6px solid #3a3a3a}</style></head><body><div id="page"></div>
+<script type="module">
+  import "../dist/hisho-ha-cards.js";
+  const q = new URLSearchParams(location.search); const who = q.get("kid");
+  const by = (a, k) => Object.fromEntries(a.map((x) => [x[k], x]));
+  const d = await (await fetch("home-house.json")).json();
+  const hass = { states: by(d.states, "entity_id"), entities: by(d.entities, "entity_id"), devices: by(d.devices, "id"), areas: by(d.areas, "area_id"),
+    config: { time_zone: "America/Los_Angeles" }, user: { name: who, is_admin: false },
+    callService: async () => ({ response: { "weather.forecast_home": { forecast: [77, 65, 64, 63, 65].map((t, i) => ({ datetime: new Date(Date.now() + (i + 1) * 864e5).toISOString(), temperature: t })) } } }) };
+  const cfg = who === "oli"
+    ? { style: "survivor", name: "Oli", room: [{ entity: "light.olisroom_2", name: "Light" }, { entity: "cover.olivers_room_olis_room_shade", name: "Shade" }],
+        pc: { state: "binary_sensor.hashira_kocho_oli_online", played: "sensor.hashira_kocho_oli_played_today", left: "sensor.hashira_kocho_oli_play_time_left_today", power: "button.lan2pc_power_button" },
+        phone: "sensor.olisphone_battery_level", weather: "weather.forecast_home" }
+    : { style: "blocks", name: "Benji", room: [{ entity: "media_player.benjis_room_tv_3", name: "TV" }, { entity: "media_player.bedroom_google_mini_2", name: "Speaker" }],
+        pc: { state: "binary_sensor.lan5pc_power_state", played: "sensor.hashira_kocho_benji_played_today", left: "sensor.hashira_kocho_benji_play_time_left_today", power: "button.lan5pc_power_button" },
+        weather: "weather.forecast_home" };
+  document.body.className = cfg.style + "-bg";
+  const page = document.getElementById("page");
+  const mk = (part) => { const el = document.createElement("hisho-kid-card"); el.setConfig({ type: "custom:hisho-kid-card", ...cfg, part }); el.hass = hass; return el; };
+  page.append(mk("header")); const h = document.createElement("div"); h.className = "house"; page.append(h); page.append(mk("panels"));
+  setTimeout(() => document.body.dataset.ready = "1", 2500);
+</script></body></html>
