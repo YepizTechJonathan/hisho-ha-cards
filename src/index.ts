@@ -19,7 +19,7 @@ import { HishoKidCard } from "./cards/kid-card";
 import { HishoDashboardStrategy } from "./strategy";
 import { registerIcons } from "./icons";
 
-export const VERSION = "0.23.0";
+export const VERSION = "0.24.0";
 
 registerIcons();
 
