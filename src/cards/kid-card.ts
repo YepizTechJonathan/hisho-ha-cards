@@ -15,6 +15,8 @@ interface KidConfig extends LovelaceCardConfig {
   part?: "header" | "panels" | "all";
   name?: string;
   room?: RoomThing[];
+  /** house lights he may switch (Jonathan 2026-12-28: some lights, as buttons in his panels, not in the 3D house) */
+  house?: RoomThing[];
   pc?: { state?: string; played?: string; left?: string; power?: string };
   phone?: string;
   weather?: string;
@@ -45,7 +47,7 @@ export class HishoKidCard extends LitElement {
 
   private get ids(): string[] {
     const c = this.config;
-    return [...(c.room ?? []).map((r) => r.entity), c.pc?.state, c.pc?.played, c.pc?.left, c.phone, c.weather].filter(Boolean) as string[];
+    return [...[...(c.room ?? []), ...(c.house ?? [])].map((r) => r.entity), c.pc?.state, c.pc?.played, c.pc?.left, c.phone, c.weather].filter(Boolean) as string[];
   }
 
   protected shouldUpdate(changed: PropertyValues): boolean {
@@ -158,7 +160,14 @@ export class HishoKidCard extends LitElement {
           PHONE ${Number.isFinite(phone) ? Math.round(phone) + "%" : "--"}</div>
           ${phone < 25 ? html`<div class="pwarn">▲ CHARGE BEFORE YOU HEAD OUT</div>` : html`<div class="pok">CHARGED // READY</div>`}` : nothing}
         <div class="wx">${(this.forecast ?? []).map((f) => html`<div>${new Date(f.datetime).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}<b>${Math.round(f.temperature)}°</b></div>`)}</div>
-      </div></div>`;
+      </div>
+      ${this.config.house?.length ? html`<div class="panel wide"><i class="rivet"></i><div class="t">BASE LIGHTS <b>${this.config.house.filter((r) => this.st(r.entity)?.state === "on").length} ON</b></div>
+        <div class="tiles grid">${this.config.house.map((r) => {
+          const s = this.st(r.entity), lab = this.label(r.entity, s);
+          return html`<button class="tile ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} @click=${() => this.toggle(r.entity)}>
+            <div class="n">${(r.name ?? s?.attributes.friendly_name ?? r.entity).toUpperCase()}</div>
+            <div class="s">${lab.toUpperCase()} // TAP</div></button>`;
+        })}</div></div>` : nothing}</div>`;
   }
 
   // ---------------- blocks (Benji) ----------------
@@ -194,7 +203,13 @@ export class HishoKidCard extends LitElement {
       <div class="stone"><div class="bar">WEATHER</div>
         <div class="wx"><b>${w?.attributes.temperature !== undefined ? Math.round(w.attributes.temperature) + "°" : "--"}</b><span>${w ? String(w.state).replace(/-/g, " ") : ""}</span></div>
         <div class="days">${(this.forecast ?? []).map((f) => html`<div class="day">${new Date(f.datetime).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}<br>${Math.round(f.temperature)}°</div>`)}</div>
-      </div></div>`;
+      </div>
+      ${this.config.house?.length ? html`<div class="stone wide"><div class="bar">HOUSE LIGHTS</div>
+        <div class="slots">${this.config.house.map((r) => {
+          const s = this.st(r.entity), lab = this.label(r.entity, s);
+          return html`<button class="slot ${lab === "on" ? "on" : ""}" ?disabled=${lab === "offline"} @click=${() => this.toggle(r.entity)}>
+            <span class="pix light ${lab === "on" ? "" : "dim"}"></span>${r.name ?? s?.attributes.friendly_name ?? r.entity}<small>${lab}</small></button>`;
+        })}</div></div>` : nothing}</div>`;
   }
 
   static styles = css`
@@ -220,6 +235,9 @@ export class HishoKidCard extends LitElement {
     .t { font-size: 13px; letter-spacing: 3px; color: #7f8f8c; margin-bottom: 10px; display: flex; justify-content: space-between; padding-right: 14px; }
     .t b { color: #3FE0C5; font-weight: 400; }
     .tiles { display: flex; gap: 12px; flex-wrap: wrap; }
+    .wide { grid-column: 1 / -1; }
+    .tiles.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .tile:disabled, .slot:disabled { opacity: .45; cursor: default; }
     .tile { flex: 1; min-width: 120px; text-align: left; border: 1px solid #2c3d3a; background: rgba(5,9,9,.6); padding: 12px; color: inherit; }
     .tile.on { border-color: #3FE0C5; box-shadow: 0 0 12px rgba(63,224,197,.25) inset; }
     .tile .n { font-family: Teko, sans-serif; font-size: 30px; line-height: 1; color: #ece6d6; }
@@ -255,7 +273,7 @@ export class HishoKidCard extends LitElement {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 15px; font-weight: 600; color: #2b2b2b; }
     .slot small { font-size: 12px; font-weight: 400; } .slot.on { background: #a7d07c; }
     .pix { width: 32px; height: 32px; background: #555; box-shadow: inset -6px -6px 0 rgba(0,0,0,.25); }
-    .pix.light, .pix.switch { background: #FFE45C; } .pix.media_player { background: #3a3a3a; box-shadow: inset 6px 6px 0 #7fd7ff; } .pix.cover { background: #9c6b3b; }
+    .pix.light, .pix.switch { background: #FFE45C; } .pix.light.dim { background: #6b6b4a; } .pix.media_player { background: #3a3a3a; box-shadow: inset 6px 6px 0 #7fd7ff; } .pix.cover { background: #9c6b3b; }
     .row { display: flex; justify-content: space-between; padding: 8px 16px; font-size: 20px; } .row b { font-weight: 700; }
     .hearts { display: flex; gap: 4px; padding: 6px 16px; }
     .heart { width: 22px; height: 20px; background: #E0312F; box-shadow: inset -3px -3px 0 #8f1514;

@@ -325,6 +325,19 @@ describe("hisho-kid-card (Oli survivor, Benji blocks)", () => {
     expect(head.textContent).toContain("HI OLI!");
     expect(head.querySelector(".stone")).toBeNull();
   });
+  it("house lights: only the ones Jonathan gave him, as buttons that toggle (both looks)", async () => {
+    for (const style of ["survivor", "blocks"]) {
+      const { h, cfg } = kid(style);
+      h.states["switch.stairs"] = { entity_id: "switch.stairs", state: "on", attributes: { friendly_name: "Stairs" } };
+      h.states["switch.kitchen"] = { entity_id: "switch.kitchen", state: "unavailable", attributes: { friendly_name: "Kitchen" } };
+      const root = await mountKid({ ...cfg, house: [{ entity: "switch.stairs", name: "Stairs" }, { entity: "switch.kitchen", name: "Kitchen" }] }, h);
+      const btns = [...root.querySelectorAll(".wide button")] as HTMLButtonElement[];
+      expect(btns.length).toBe(2);
+      expect(btns[1].disabled).toBe(true);   // not answering: nothing to press
+      btns[0].click();
+      expect(h.callService).toHaveBeenCalledWith("switch", "toggle", {}, { entity_id: "switch.stairs" });
+    }
+  });
 });
 
 describe("Christmas plugs (Jonathan 2026-12-28)", () => {

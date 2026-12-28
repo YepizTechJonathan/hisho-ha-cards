@@ -19,6 +19,8 @@
     : { style: "blocks", name: "Benji", room: [{ entity: "media_player.benjis_room_tv_3", name: "TV" }, { entity: "media_player.bedroom_google_mini_2", name: "Speaker" }],
         pc: { state: "binary_sensor.lan5pc_power_state", played: "sensor.hashira_kocho_benji_played_today", left: "sensor.hashira_kocho_benji_play_time_left_today", power: "button.lan5pc_power_button" },
         weather: "weather.forecast_home" };
+  cfg.house = [["light.stairs_2", "Stairs"], ["switch.entrance", "Entrance"], ["switch.downstairshallway", "Downstairs Hallway"], ["switch.cnc_brains", "Mainroom Entrance"],
+    ["switch.kitchen", "Kitchen"], ["switch.counter", "Counter"], ["switch.shelly", "Dining Table"], ["light.laundryroom_2", "Laundry Room"]].map(([entity, name]) => ({ entity, name }));
   document.body.className = cfg.style + "-bg";
   const page = document.getElementById("page");
   const mk = (part) => { const el = document.createElement("hisho-kid-card"); el.setConfig({ type: "custom:hisho-kid-card", ...cfg, part }); el.hass = hass; return el; };
