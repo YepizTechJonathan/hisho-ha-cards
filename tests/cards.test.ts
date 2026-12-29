@@ -453,6 +453,27 @@ describe("machine card", () => {
   });
 });
 
+describe("machine card routing grid", () => {
+  it("draws a hub's grid instead of its rows, and a cell sends one device", async () => {
+    const hass: any = fakeHass();
+    const st = hass.states["sensor.hashira_ren_state"];
+    st.attributes = { ...st.attributes, items: [{ addon: "shared-mouse", entry: "hashira-ren", id: "dev-1-1", name: "Mouse",
+                                                  state: "up", facts: ["on main"], actions: [{ id: "to-hashira-ren", label: "home" }] }],
+      grids: [{ addon: "shared-mouse", entry: "hashira-ren", title: "Shared mouse",
+                columns: [{ id: "hashira-ren", name: "ren", item: "hashira-ren", action: "give", state: "up" },
+                          { id: "main", name: "main", item: "main", action: null, state: "up" }],
+                groups: [{ title: "Ren", rows: [{ item: "dev-1-1", name: "Mouse", kind: "mouse", cells: {
+                  "hashira-ren": { here: false, home: true, action: "to-hashira-ren" }, main: { here: true, home: false, action: null } } }] }] }] };
+    const { root } = await mount("hisho-machine-card", { machine: "Hashira Ren" }, hass);
+    expect(root.querySelector(".rg .rg-here")!.textContent).toContain("here");
+    expect(root.textContent).not.toContain("on main");   // the grid replaces the add-on's rows
+    (root.querySelector(".rg button.rg-home") as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(runs(hass)[0]).toMatchObject({ action: "device.press", target: "shared-mouse",
+                                          args: { entry: "hashira-ren", item: "dev-1-1", action: "to-hashira-ren" } });
+  });
+});
+
 describe("machine card services", () => {
   const withServices = () => {
     const hass: any = fakeHass();

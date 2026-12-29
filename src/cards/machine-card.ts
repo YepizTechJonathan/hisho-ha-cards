@@ -49,7 +49,10 @@ export class HishoMachineCard extends HishoCard {
     const target: string = state?.attributes.machine ?? m.name;
     const can = allowed(hass);
     const power: string[] = state?.attributes.power ?? [];
-    const items: any[] = state?.attributes.items ?? [];
+    const grids: any[] = state?.attributes.grids ?? [];
+    // an add-on that gives a routing grid for this machine shows the grid instead of its rows
+    const gridded = new Set(grids.map((g: any) => `${g.addon}|${g.entry}`));
+    const items: any[] = (state?.attributes.items ?? []).filter((it: any) => !gridded.has(`${it.addon}|${it.entry}`));
     const units = entities(hass, m, "unit");
     const restarts = entities(hass, m, "restart_unit");
     const services = entities(hass, m, "service");
@@ -114,6 +117,7 @@ export class HishoMachineCard extends HishoCard {
           </span></div></li>`;
         })}
       </ul>
+      ${grids.map((g: any) => this.routeGrid(g, can.has("device.press")))}
       ${items.length ? html`<div class="eyebrow" style="margin-top:18px">From add-ons</div>` : ""}
       <ul class="list">${items.map((it) => html`<li>
         <div class="row spread"><span>${it.name}</span><span class="chip ${stateClass(it.state)}">${it.state}</span></div>
@@ -125,5 +129,28 @@ export class HishoMachineCard extends HishoCard {
       </li>`)}</ul>
     </div></div>
       <button class="link" style="margin-top:12px;font-size:0.86em" @click=${() => state && moreInfo(this, state.entity_id)}>History…</button>`);
+  }
+
+  // A routing grid (Shared mouse on its hub, Dante Controller style): devices are rows, machines are columns. A lit
+  // cell is where the device is in use, a dashed one its home (the hub), and a button sends it there; a machine's
+  // "all here" moves everything. Presses go through hisho.run_action device.press, like the add-on's rows.
+  private routeGrid(g: any, canPress: boolean) {
+    const hass = this.hass;
+    const cols: any[] = g.columns ?? [];
+    const send = (item: string, action: string) => runAction(this, hass, "device.press", g.addon, { entry: g.entry, item, action });
+    return html`<div class="eyebrow" style="margin-top:18px">${g.title ?? "Routing"}</div>
+      <div class="rg" style="--rg-cols:${cols.length}">
+        <div class="rg-row rg-head"><span></span>${cols.map((c) => html`<span>
+          <span class="chip ${stateClass(c.state)}">${c.name}</span>
+          ${canPress && c.state === "up" && c.action ? html`<button class="act" @click=${() => send(c.item, c.action)}>all here</button>` : ""}</span>`)}</div>
+        ${(g.groups ?? []).map((gr: any) => html`<div class="rg-group">${gr.title}${gr.sub ? html` · ${gr.sub}` : ""}</div>
+          ${(gr.rows ?? []).map((r: any) => html`<div class="rg-row"><span>${r.name}<br><span class="muted">${r.kind ?? ""}</span></span>
+            ${cols.map((c) => {
+              const cell = (r.cells ?? {})[c.id] ?? {};
+              const cls = `rg-cell${cell.here ? " rg-here" : ""}${cell.home ? " rg-home" : ""}`;
+              if (cell.action && canPress) return html`<button class=${cls} @click=${() => send(r.item, cell.action)}>${cell.home ? "home" : "send"}</button>`;
+              return html`<span class="${cls}${cell.here ? "" : " rg-off"}">${cell.here ? "● here" : cell.home ? "home" : "—"}</span>`;
+            })}</div>`)}`)}
+      </div>`;
   }
 }

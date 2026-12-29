@@ -159,6 +159,17 @@ const baseStyles = css`
     display: inline-flex; align-items: center; gap: 5px; transition: background 0.15s, border-color 0.15s, transform 0.1s;
   }
   button.act svg { width: 14px; height: 14px; fill: currentColor; }
+  /* a routing grid (Shared mouse: devices x machines): lit = in use there, dashed = home, a button sends it there */
+  .rg { overflow-x: auto; margin-top: 8px; }
+  .rg-row { display: grid; grid-template-columns: minmax(120px, 1.3fr) repeat(var(--rg-cols), minmax(72px, 1fr)); gap: 6px; align-items: center; padding: 3px 0; }
+  .rg-head { border-bottom: 1px solid var(--hisho-line, rgba(255, 255, 255, 0.08)); padding-bottom: 6px; font-size: 0.9em; }
+  .rg-group { margin: 10px 0 2px; color: var(--hisho-brown-text); font-size: 0.85em; }
+  .rg-cell { display: flex; align-items: center; justify-content: center; min-height: 36px; border-radius: 10px; font: inherit; font-size: 0.85em;
+             border: 1px solid var(--hisho-line, rgba(255, 255, 255, 0.1)); background: var(--hisho-inset, rgba(255, 255, 255, 0.03)); color: var(--hisho-brown-text); }
+  button.rg-cell { cursor: pointer; } button.rg-cell:hover { border-color: rgba(255, 255, 255, 0.3); color: var(--primary-text-color); }
+  .rg-cell.rg-home { border-style: dashed; border-color: var(--hisho-brown); }
+  .rg-cell.rg-here { background: var(--hisho-warn); border-color: var(--hisho-warn); color: #1a1816; font-weight: 700; }
+  .rg-cell.rg-off { opacity: 0.45; }
   button.act:hover { background: var(--hisho-inset-hi); border-color: rgba(255, 255, 255, 0.16); }
   button.act:active { transform: scale(0.97); }
   button.act.danger { color: #f0968c; }
