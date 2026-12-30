@@ -131,7 +131,7 @@ export class HishoMachineCard extends HishoCard {
       <button class="link" style="margin-top:12px;font-size:0.86em" @click=${() => state && moreInfo(this, state.entity_id)}>History…</button>`);
   }
 
-  // A routing grid (Shared mouse on its hub, Dante Controller style): devices are rows, machines are columns. A lit
+  // A routing grid (the Wireless Hub, Dante Controller style): devices are rows, machines are columns. A lit
   // cell is where the device is in use, a dashed one its home (the hub), and a button sends it there; a machine's
   // "all here" moves everything. Presses go through hisho.run_action device.press, like the add-on's rows.
   private routeGrid(g: any, canPress: boolean) {
