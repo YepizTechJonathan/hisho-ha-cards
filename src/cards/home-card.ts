@@ -252,7 +252,8 @@ export class HishoHomeCard extends HishoCard {
   }
 
   /** His own PC, right at hand (Jonathan 2026-12-17: "Main PC should be handy since it is the one I use"): its power
-   *  board's buttons, like the ones on the case (Power, Reset, Force off), each asked first when it would cut it off. */
+   *  board's buttons, like the ones on the case (Power, Reset, Force off), each asked first when it would cut it off;
+   *  ``windows``: Hisho's Start on Windows button (2026-12-29), straight into Windows from off, a restart when on. */
   private mainPc() {
     const p = this.config.main_pc;
     if (!p?.power) return nothing;
@@ -267,6 +268,7 @@ export class HishoHomeCard extends HishoCard {
         <span class="sub">${!s || OUT_STATES.has(s.state) ? "power board not answering" : on ? "On" : "Off"}</span></div>
       <button class="pill big" @click=${press(p.power, on ? `Press ${name}'s power button? It is on, so it shuts down.` : undefined)}>
         ${on ? "Power off" : "Power on"}</button>
+      ${p.windows ? html`<button class="pill big" @click=${press(p.windows, on ? `Restart ${name} into Windows? Anything unsaved on it is lost.` : undefined)}>Start on Windows</button>` : nothing}
       ${p.reset ? html`<button class="pill big" @click=${press(p.reset, `Reset ${name}? Anything unsaved on it is lost.`)}>Reset</button>` : nothing}
       ${p.force_off ? html`<button class="pill big" @click=${press(p.force_off, `Force ${name} off? It cuts the power: anything unsaved is lost.`)}>Force off</button>` : nothing}
     </div>`;

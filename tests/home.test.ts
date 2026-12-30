@@ -248,6 +248,16 @@ describe("every light, the other switches and the computers (Jonathan 2026-12-17
     expect(btn(root, "Reset")).toBeTruthy();
     expect(btn(root, "Force off")).toBeTruthy();
   });
+
+  it("starts Main PC on Windows: pressed at once when off, asked first when on", async () => {
+    const h = more();
+    h.states["binary_sensor.mainpc_power_state"] = { entity_id: "binary_sensor.mainpc_power_state", state: "off", attributes: {} };
+    const cfg = { main_pc: { machine: "hashira-kocho-main", state: "binary_sensor.mainpc_power_state",
+      power: "button.mainpc_power_button", windows: "button.hashira_kocho_main_start_on_windows" } };
+    const { root, hass } = await mount(cfg, h);
+    btn(root, "Start on Windows").click();
+    expect(hass.callService).toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.hashira_kocho_main_start_on_windows" });
+  });
 });
 
 describe("every control, by room (Jonathan 2026-12-27: all of them, the mixer and Hisho's toggles too)", () => {
