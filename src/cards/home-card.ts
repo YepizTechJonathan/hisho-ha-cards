@@ -180,7 +180,7 @@ export class HishoHomeCard extends HishoCard {
     this.watched = new Set([m.lights, m.shades, m.climate, m.locks, m.garage, m.media, m.cameras, m.scenes, m.switches,
       m.computers].flat().map((t) => t.entity_id));
     const c = this.config;
-    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, c.main_pc?.state,
+    for (const id of [c.weather, c.needs_you, c.today, c.calendar, c.money, c.money_switch, c.main_pc?.state, c.main_pc?.system, c.main_pc?.linux,
       ...(c.hisho ?? []).map((h: any) => h.entity)]) {
       if (id) this.watched.add(id);
     }
@@ -253,22 +253,27 @@ export class HishoHomeCard extends HishoCard {
 
   /** His own PC, right at hand (Jonathan 2026-12-17: "Main PC should be handy since it is the one I use"): its power
    *  board's buttons, like the ones on the case (Power, Reset, Force off), each asked first when it would cut it off;
-   *  ``windows``: Hisho's Start on Windows button (2026-12-29), straight into Windows from off, a restart when on. */
+   *  ``windows``: Hisho's Start on Windows button (2026-12-29), straight into Windows from off, a restart when on;
+   *  ``linux``: its Restart to Linux button, in its place while Windows runs (``system``: Hisho's State sensor for the PC,
+   *  which says what runs; Jonathan 2027-01-01). */
   private mainPc() {
     const p = this.config.main_pc;
     if (!p?.power) return nothing;
     const name = p.name ?? "Main PC";
     const s = p.state ? this.hass.states[p.state] : undefined;
     const on = s?.state === "on";
+    const runs = on && p.system ? this.hass.states[p.system]?.attributes.running : undefined;
+    const toLinux = runs === "Windows" && p.linux && (this.hass.states[p.linux]?.state ?? "unavailable") !== "unavailable";
     const press = (id: string, ask?: string) => () => (ask ? this.ask(ask, () => this.call("button", "press", id))
       : this.call("button", "press", id));
     return html`<div class="glance-label">Your PC</div><div class="panel pc">
       <i class="dot ${on ? "ok" : ""}"></i>
       <div class="n" @click=${() => s && moreInfo(this, p.state)}><b>${name}</b>
-        <span class="sub">${!s || OUT_STATES.has(s.state) ? "power board not answering" : on ? "On" : "Off"}</span></div>
+        <span class="sub">${!s || OUT_STATES.has(s.state) ? "power board not answering" : on ? `On${runs ? ` · ${runs}` : ""}` : "Off"}</span></div>
       <button class="pill big" @click=${press(p.power, on ? `Press ${name}'s power button? It is on, so it shuts down.` : undefined)}>
         ${on ? "Power off" : "Power on"}</button>
-      ${p.windows ? html`<button class="pill big" @click=${press(p.windows, on ? `Restart ${name} into Windows? Anything unsaved on it is lost.` : undefined)}>Start on Windows</button>` : nothing}
+      ${toLinux ? html`<button class="pill big" @click=${press(p.linux, `Restart ${name} into Linux? Windows closes in 1 minute: save your game first.`)}>Restart to Linux</button>` : nothing}
+      ${p.windows && runs !== "Windows" ? html`<button class="pill big" @click=${press(p.windows, on ? `Restart ${name} into Windows? Anything unsaved on it is lost.` : undefined)}>Start on Windows</button>` : nothing}
       ${p.reset ? html`<button class="pill big" @click=${press(p.reset, `Reset ${name}? Anything unsaved on it is lost.`)}>Reset</button>` : nothing}
       ${p.force_off ? html`<button class="pill big" @click=${press(p.force_off, `Force ${name} off? It cuts the power: anything unsaved is lost.`)}>Force off</button>` : nothing}
     </div>`;

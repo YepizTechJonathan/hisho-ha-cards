@@ -258,6 +258,27 @@ describe("every light, the other switches and the computers (Jonathan 2026-12-17
     btn(root, "Start on Windows").click();
     expect(hass.callService).toHaveBeenCalledWith("button", "press", {}, { entity_id: "button.hashira_kocho_main_start_on_windows" });
   });
+
+  it("offers Restart to Linux in place of Start on Windows while Windows runs, and asks first", async () => {
+    const h = more();
+    const put = (id: string, state: string, attributes: any = {}) => { h.states[id] = { entity_id: id, state, attributes }; };
+    put("binary_sensor.mainpc_power_state", "on");
+    put("sensor.hashira_kocho_main_state", "up", { running: "Windows" });
+    put("button.hashira_kocho_main_restart_to_linux", "unknown");      // never pressed yet
+    const cfg = { main_pc: { machine: "hashira-kocho-main", state: "binary_sensor.mainpc_power_state",
+      system: "sensor.hashira_kocho_main_state", power: "button.mainpc_power_button",
+      windows: "button.hashira_kocho_main_start_on_windows", linux: "button.hashira_kocho_main_restart_to_linux" } };
+    const { root, hass } = await mount(cfg, h);
+    expect(root.textContent).toContain("On · Windows");
+    expect(() => btn(root, "Start on Windows")).toThrow();
+    btn(root, "Restart to Linux").click();
+    expect(hass.callService).not.toHaveBeenCalled();
+    put("sensor.hashira_kocho_main_state", "up", { running: "Linux" });
+    const linux = await mount(cfg, h);
+    expect(linux.root.textContent).toContain("On · Linux");
+    expect(btn(linux.root, "Start on Windows")).toBeTruthy();
+    expect(() => btn(linux.root, "Restart to Linux")).toThrow();
+  });
 });
 
 describe("every control, by room (Jonathan 2026-12-27: all of them, the mixer and Hisho's toggles too)", () => {

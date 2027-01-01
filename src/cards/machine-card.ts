@@ -75,7 +75,7 @@ export class HishoMachineCard extends HishoCard {
         <span class="bubble ${isOn ? (tone === "ok" ? "accent" : tone) : "off"}">${icon(machineIcon(m), "")}</span>
         <span class="grow"><span class="name">${this.config.title ?? m.name}</span>
           ${state?.attributes.role ? html`<span class="muted ellipsis sub">${state.attributes.role}</span>` : ""}</span>
-        <span class="chip ${tone}">${state?.state ?? "unknown"}</span>
+        <span class="chip ${tone}">${state?.state ?? "unknown"}${state?.state === "up" && state.attributes.running ? ` · ${state.attributes.running}` : ""}</span>
       </div>
       ${readings.length ? html`<div class="rings" style="margin-bottom:12px;max-width:420px">${readings.map(([label, v]) => ring(label, v))}</div>` : ""}
       ${warns.length ? html`<div class="detail" style="color:var(--hisho-warn);margin-bottom:8px">⚠ ${warns.join(" · ")}</div>` : ""}
@@ -90,6 +90,9 @@ export class HishoMachineCard extends HishoCard {
         ${power.includes("park") && can.has("machine.park")
           ? html`<button class="act danger" @click=${() => runAction(this, hass, "machine.park", target, {},
               `Park ${m.name}? It powers off until something needs it.`)}>${icon(mdiPowerSleep, "")}Park</button>` : ""}
+        ${power.includes("linux") && state?.attributes.running === "Windows" && can.has("machine.linux")
+          ? html`<button class="act" @click=${() => runAction(this, hass, "machine.linux", target, {},
+              `Restart ${m.name} into Linux? Windows closes in 1 minute: save your work first.`)}>${icon(mdiPower, "")}Restart to Linux</button>` : ""}
         ${maint ? html`<button class="act ${hass.states[maint]?.state === "on" ? "brown" : ""}" @click=${() => {
             const on = hass.states[maint]?.state === "on";
             toggle(this, hass, maint, !on, on ? undefined : `Put ${m.name} in maintenance? Its alerts are held and its VM shuts down.`);
