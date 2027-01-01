@@ -272,7 +272,7 @@ export class HishoHomeCard extends HishoCard {
         <span class="sub">${!s || OUT_STATES.has(s.state) ? "power board not answering" : on ? `On${runs ? ` · ${runs}` : ""}` : "Off"}</span></div>
       <button class="pill big" @click=${press(p.power, on ? `Press ${name}'s power button? It is on, so it shuts down.` : undefined)}>
         ${on ? "Power off" : "Power on"}</button>
-      ${toLinux ? html`<button class="pill big" @click=${press(p.linux, `Restart ${name} into Linux? Windows closes in 1 minute: save your game first.`)}>Restart to Linux</button>` : nothing}
+      ${toLinux ? html`<button class="pill big" @click=${press(p.linux, `Restart ${name} into Linux? Windows closes right away: save your game first.`)}>Restart to Linux</button>` : nothing}
       ${p.windows && runs !== "Windows" ? html`<button class="pill big" @click=${press(p.windows, on ? `Restart ${name} into Windows? Anything unsaved on it is lost.` : undefined)}>Start on Windows</button>` : nothing}
       ${p.reset ? html`<button class="pill big" @click=${press(p.reset, `Reset ${name}? Anything unsaved on it is lost.`)}>Reset</button>` : nothing}
       ${p.force_off ? html`<button class="pill big" @click=${press(p.force_off, `Force ${name} off? It cuts the power: anything unsaved is lost.`)}>Force off</button>` : nothing}

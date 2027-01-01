@@ -92,7 +92,7 @@ export class HishoMachineCard extends HishoCard {
               `Park ${m.name}? It powers off until something needs it.`)}>${icon(mdiPowerSleep, "")}Park</button>` : ""}
         ${power.includes("linux") && state?.attributes.running === "Windows" && can.has("machine.linux")
           ? html`<button class="act" @click=${() => runAction(this, hass, "machine.linux", target, {},
-              `Restart ${m.name} into Linux? Windows closes in 1 minute: save your work first.`)}>${icon(mdiPower, "")}Restart to Linux</button>` : ""}
+              `Restart ${m.name} into Linux? Windows closes right away: save your work first.`)}>${icon(mdiPower, "")}Restart to Linux</button>` : ""}
         ${maint ? html`<button class="act ${hass.states[maint]?.state === "on" ? "brown" : ""}" @click=${() => {
             const on = hass.states[maint]?.state === "on";
             toggle(this, hass, maint, !on, on ? undefined : `Put ${m.name} in maintenance? Its alerts are held and its VM shuts down.`);
